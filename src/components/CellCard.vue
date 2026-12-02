@@ -135,18 +135,39 @@
         <div v-if="formattedMarkerGenes.length" class="card-section">
           <div class="card-section-title">Marker Genes</div>
           <div class="marker-genes-list">
-            <a
-              v-for="markerGene in formattedMarkerGenes"
-              :key="markerGene.key"
-              class="marker-gene-link"
-              :href="markerGene.uri"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>{{ markerGene.name }}</span>
-              <sup v-if="markerGene.expression">{{ markerGene.expression }}</sup>
-              <IconOpenExternal class="external-link-icon" />
-            </a>
+            <template v-for="markerGene in formattedMarkerGenes" :key="markerGene.key">
+              <a
+                v-if="markerGene.uri"
+                class="marker-gene-link"
+                :href="markerGene.uri"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>{{ markerGene.name }}</span>
+                <sup v-if="markerGene.expression">{{ markerGene.expression }}</sup>
+                <IconOpenExternal class="external-link-icon" />
+              </a>
+              <el-popover
+                v-else
+                width="auto"
+                trigger="hover"
+                placement="top"
+                :teleported="false"
+                popper-class="popover-map-pin"
+              >
+                <template #reference>
+                  <span
+                    class="marker-gene-link marker-gene-link--disabled"
+                    aria-disabled="true"
+                    aria-label="URI is missing"
+                  >
+                    <span>{{ markerGene.name }}</span>
+                    <sup v-if="markerGene.expression">{{ markerGene.expression }}</sup>
+                  </span>
+                </template>
+                <span>URI is missing</span>
+              </el-popover>
+            </template>
           </div>
         </div>
         <div v-if="cellType.fiberTypeString" class="card-section">
@@ -336,7 +357,7 @@ export default {
           const expression = String(markerGene?.expression || '').trim();
           const uri = this.sanitizeMarkerGeneUri(markerGene?.uri, expression);
 
-          if (!name || !uri) {
+          if (!name) {
             return null;
           }
 
@@ -1112,6 +1133,18 @@ export default {
   sup {
     font-size: 0.75em;
     line-height: 1;
+  }
+
+  &--disabled {
+    border-style: dashed;
+    border-color: #c0c4cc;
+    color: #909399;
+    background-color: #f5f5f5;
+    cursor: not-allowed;
+
+    &:hover {
+      background-image: none;
+    }
   }
 }
 
