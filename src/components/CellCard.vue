@@ -149,23 +149,31 @@
               </a>
               <el-popover
                 v-else
-                width="auto"
+                :width="240"
                 trigger="hover"
                 placement="top"
+                :fallback-placements="['bottom', 'right']"
                 :teleported="false"
-                popper-class="popover-map-pin"
+                popper-class="popover-map-pin popover-marker-gene-hint"
               >
                 <template #reference>
                   <span
                     class="marker-gene-link marker-gene-link--disabled"
                     aria-disabled="true"
-                    aria-label="URI is missing"
+                    :aria-label="`URI is missing. ${markerGene.missingUriReason}`"
                   >
                     <span>{{ markerGene.name }}</span>
                     <sup v-if="markerGene.expression">{{ markerGene.expression }}</sup>
                   </span>
                 </template>
-                <span>URI is missing</span>
+                <div class="marker-gene-hint">
+                  <div class="marker-gene-hint-title">URI is missing</div>
+                  <div v-if="markerGene.id">
+                    ID in data:
+                    <code>{{ markerGene.id }}</code>
+                  </div>
+                  <div>{{ markerGene.missingUriReason }}</div>
+                </div>
               </el-popover>
             </template>
           </div>
@@ -361,11 +369,15 @@ export default {
             return null;
           }
 
+          const id = String(markerGene?.id || '').trim();
+
           return {
             key: `${name}-${expression || 'none'}-${index}`,
+            id,
             name,
             expression,
             uri,
+            missingUriReason: uri ? '' : this.getMissingUriReason(id),
           };
         })
         .filter(Boolean);
@@ -649,6 +661,19 @@ export default {
       }
 
       return normalizedUri.trim();
+    },
+    /**
+     * Why a marker gene has no link, shown in its tooltip so researchers can spot
+     * temporary or unmapped gene IDs in the data.
+     */
+    getMissingUriReason: function (id) {
+      if (!id) {
+        return 'This gene has no ID in the data, so it cannot be linked to a gene database.';
+      }
+      if (id.startsWith('TEMPIND:')) {
+        return 'This gene has a temporary indicator ID that is not yet mapped to a gene database (e.g. NCBI Gene), so there is no page to link to.';
+      }
+      return 'No gene database link is available for this ID yet.';
     },
     transformString: function (str) {
       if (!str) return '';
@@ -1340,6 +1365,29 @@ export default {
   white-space: normal;
   color: $text-color;
   font-weight: normal;
+}
+
+:deep(.el-popper.popover-map-pin.popover-marker-gene-hint) {
+  // Fixed width so the explanation wraps (popover-map-pin sets min-width: max-content).
+  min-width: 0;
+  white-space: normal;
+  color: $text-color;
+  font-weight: normal;
+}
+
+.marker-gene-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  code {
+    font-size: 11px;
+    word-break: break-all;
+  }
+}
+
+.marker-gene-hint-title {
+  font-weight: 600;
 }
 
 .equivalent-cell-item {
