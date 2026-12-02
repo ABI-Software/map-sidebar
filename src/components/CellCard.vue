@@ -5,6 +5,9 @@
         <div class="card-title">
           {{ cellType.preferredLabel }}
         </div>
+        <div v-if="cellType.id" class="card-id">
+          <span class="id-tag">{{ cellType.id }}</span>
+        </div>
         <div class="card-keywords">
           <span>{{ cellType.species }}</span>
           <div class="card-chips">
@@ -55,64 +58,65 @@
           <div class="card-section-title">Species</div>
           <span>{{ cellType.species }}</span>
         </div>
-        <div v-if="cellType.somaLocations?.length" class="card-section">
-          <div class="card-section-title">Soma Location</div>
-          <div class="card-list-items">
-            <div
-              v-for="location in somaLocations"
-              class="card-list-item"
-              :key="location.id"
-              @mouseenter="showSomaLocation(location.name)"
-              @mouseleave="showSomaLocation()"
-            >
-              <span>{{ location.name }}</span>
-              <div class="card-list-search">
-                <el-popover
-                  width="180"
-                  trigger="hover"
-                  :teleported="true"
-                  :append-to="cardElement"
-                  popper-class="popover-origin-help popover-search-actions"
-                  @show="onSearchPopoverShow(location.id)"
-                  @hide="onSearchPopoverHide(location.id)"
-                >
-                  <template #reference>
-                    <el-icon
-                      class="status-search-icon"
-                      :class="{ 'is-visible': activeSearchPopoverLocationId === location.id }"
-                    >
-                      <el-icon-search />
-                    </el-icon>
-                  </template>
-                  <div class="search-action-list">
-                    <button
-                      type="button"
-                      class="search-action-button"
-                      @click="openDatasetSearch(location.name)"
-                    >
-                      Search dataset
-                    </button>
-                    <button
-                      type="button"
-                      class="search-action-button"
-                      @click="openConnectivitySearch(location)"
-                    >
-                      Search connectivity
-                    </button>
-                  </div>
-                </el-popover>
+        <!-- Soma locations and axon terminals: the locations can be shown on the map and searched -->
+        <div v-for="section in locationSections" :key="section.key" class="card-section">
+          <div class="card-section-title">{{ section.title }}</div>
+          <div v-for="group in section.groups" :key="group.key" class="card-list-group">
+            <div v-if="group.label" class="card-list-group-label">{{ group.label }}</div>
+            <div v-if="group.locations.length" class="card-list-items">
+              <div
+                v-for="location in group.locations"
+                class="card-list-item"
+                :key="location.id"
+                @mouseenter="showLocation(location)"
+                @mouseleave="showLocation()"
+              >
+                <span>{{ location.name }}</span>
+                <div class="card-list-search">
+                  <el-popover
+                    width="180"
+                    trigger="hover"
+                    :teleported="true"
+                    :append-to="cardElement"
+                    popper-class="popover-origin-help popover-search-actions"
+                    @show="onSearchPopoverShow(location.id)"
+                    @hide="onSearchPopoverHide(location.id)"
+                  >
+                    <template #reference>
+                      <el-icon
+                        class="status-search-icon"
+                        :class="{ 'is-visible': activeSearchPopoverLocationId === location.id }"
+                      >
+                        <el-icon-search />
+                      </el-icon>
+                    </template>
+                    <div class="search-action-list">
+                      <button
+                        v-if="group.datasetSearch"
+                        type="button"
+                        class="search-action-button"
+                        @click="openDatasetSearch(location.name)"
+                      >
+                        Search dataset
+                      </button>
+                      <button
+                        type="button"
+                        class="search-action-button"
+                        @click="openConnectivitySearch(location)"
+                      >
+                        Search connectivity
+                      </button>
+                    </div>
+                  </el-popover>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-        <div v-if="hasTerminals" class="card-section">
-          <div class="card-section-title">Axon Terminals</div>
-          <div class="card-list-items">
-            <div v-for="terminal in terminals" class="card-list-item" :key="terminal.key">
-              <span>
-                {{ terminal.label }}
-                <span class="card-list-item-meta">({{ terminal.type }})</span>
-              </span>
+            <div
+              v-for="endingType in group.endingTypes"
+              :key="endingType"
+              class="card-list-group-note"
+            >
+              Ending type: {{ endingType }}
             </div>
           </div>
         </div>
@@ -131,18 +135,47 @@
         <div v-if="formattedMarkerGenes.length" class="card-section">
           <div class="card-section-title">Marker Genes</div>
           <div class="marker-genes-list">
-            <a
-              v-for="markerGene in formattedMarkerGenes"
-              :key="markerGene.key"
-              class="marker-gene-link"
-              :href="markerGene.uri"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>{{ markerGene.name }}</span>
-              <sup v-if="markerGene.expression">{{ markerGene.expression }}</sup>
-              <IconOpenExternal class="external-link-icon" />
-            </a>
+            <template v-for="markerGene in formattedMarkerGenes" :key="markerGene.key">
+              <a
+                v-if="markerGene.uri"
+                class="marker-gene-link"
+                :href="markerGene.uri"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>{{ markerGene.name }}</span>
+                <sup v-if="markerGene.expression">{{ markerGene.expression }}</sup>
+                <IconOpenExternal class="external-link-icon" />
+              </a>
+              <el-popover
+                v-else
+                :width="240"
+                trigger="hover"
+                placement="top"
+                :fallback-placements="['bottom', 'right']"
+                :teleported="false"
+                popper-class="popover-map-pin popover-marker-gene-hint"
+              >
+                <template #reference>
+                  <span
+                    class="marker-gene-link marker-gene-link--disabled"
+                    aria-disabled="true"
+                    :aria-label="`URI is missing. ${markerGene.missingUriReason}`"
+                  >
+                    <span>{{ markerGene.name }}</span>
+                    <sup v-if="markerGene.expression">{{ markerGene.expression }}</sup>
+                  </span>
+                </template>
+                <div class="marker-gene-hint">
+                  <div class="marker-gene-hint-title">URI is missing</div>
+                  <div v-if="markerGene.id">
+                    ID in data:
+                    <code>{{ markerGene.id }}</code>
+                  </div>
+                  <div>{{ markerGene.missingUriReason }}</div>
+                </div>
+              </el-popover>
+            </template>
           </div>
         </div>
         <div v-if="cellType.fiberTypeString" class="card-section">
@@ -180,6 +213,40 @@
             </li>
           </ul>
         </div>
+        <div v-if="cellType.equivalentCells?.length" class="card-section">
+          <div class="card-section-title">Equivalent Cell Types</div>
+          <ul class="related-cell-list">
+            <li v-for="equivalentCell in equivalentCellLinks" :key="equivalentCell.key">
+              <el-popover
+                :disabled="!equivalentCell.isOtherSpecies"
+                :width="200"
+                trigger="hover"
+                placement="right"
+                :fallback-placements="['top', 'bottom']"
+                :teleported="false"
+                popper-class="popover-map-pin popover-species-hint"
+              >
+                <template #reference>
+                  <button
+                    class="related-cell-item equivalent-cell-item"
+                    :aria-label="equivalentCell.isOtherSpecies ? equivalentCell.tooltip : undefined"
+                    @click.stop="$emit('related-cell-click', equivalentCell.cell)"
+                  >
+                    <span>{{ equivalentCell.label }}</span>
+                    <span
+                      v-if="equivalentCell.speciesLabel"
+                      class="species-tag"
+                      :class="{ 'species-tag--other': equivalentCell.isOtherSpecies }"
+                    >
+                      {{ equivalentCell.speciesLabel }}
+                    </span>
+                  </button>
+                </template>
+                <span>{{ equivalentCell.tooltip }}</span>
+              </el-popover>
+            </li>
+          </ul>
+        </div>
         <div v-if="cellType.sourceNomenclature" class="card-section source-publication-section">
           <div class="card-section-title">Source Publication</div>
           <p>
@@ -190,6 +257,20 @@
               rel="noopener noreferrer"
             >
               {{ cellType.sourceNomenclatureLabel }}
+              <IconOpenExternal class="external-link-icon" />
+            </a>
+          </p>
+        </div>
+        <div v-if="sourceDataLinks.length" class="card-section source-publication-section">
+          <div class="card-section-title">Source Data</div>
+          <p v-for="dataset in sourceDataLinks" :key="dataset.uri">
+            <a
+              class="source-publication-link"
+              :href="dataset.uri"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ dataset.label }}
               <IconOpenExternal class="external-link-icon" />
             </a>
           </p>
@@ -284,18 +365,58 @@ export default {
           const expression = String(markerGene?.expression || '').trim();
           const uri = this.sanitizeMarkerGeneUri(markerGene?.uri, expression);
 
-          if (!name || !uri) {
+          if (!name) {
             return null;
           }
 
+          const id = String(markerGene?.id || '').trim();
+
           return {
             key: `${name}-${expression || 'none'}-${index}`,
+            id,
             name,
             expression,
             uri,
+            missingUriReason: uri ? '' : this.getMissingUriReason(id),
           };
         })
         .filter(Boolean);
+    },
+    /**
+     * Equivalent cells (maps-to) with a species tag. A cell from another species than this card
+     * gets a highlighted tag and a tooltip, because opening it changes the species filter.
+     */
+    equivalentCellLinks: function () {
+      const cardSpecies = String(this.cellType?.species || '')
+        .trim()
+        .toLowerCase();
+
+      return (this.cellType?.equivalentCells || [])
+        .filter((cell) => cell?.label)
+        .map((cell, index) => {
+          const species = String(cell.species || '')
+            .trim()
+            .toLowerCase();
+          const speciesLabel = capitalise(species);
+          const isOtherSpecies = Boolean(species && cardSpecies && species !== cardSpecies);
+
+          return {
+            key: cell.id || `${cell.label}-${index}`,
+            cell,
+            label: cell.label,
+            speciesLabel,
+            isOtherSpecies,
+            tooltip: isOtherSpecies
+              ? `Opening it includes ${speciesLabel} in the species filter.`
+              : '',
+          };
+        });
+    },
+    // Dataset links (SCKAN data citations, e.g. GEO accessions) the cell was derived from.
+    sourceDataLinks: function () {
+      return (this.cellType?.sourceData || [])
+        .filter((dataset) => dataset?.uri)
+        .map((dataset) => ({ uri: dataset.uri, label: dataset.label || dataset.uri }));
     },
     updatedCopyContent: function () {
       const {
@@ -313,15 +434,41 @@ export default {
         fiberTypeString,
         physiologyString,
         relatedCells,
+        equivalentCells,
+        sourceData,
         alertNotes,
         curatorNotes,
         sourceNomenclature,
         sourceNomenclatureLabel,
       } = this.cellType;
 
+      // CopyToClipboard copies this as HTML and as plain text (textContent).
+      // The new lines and leading spaces only show in the plain text:
+      // the HTML copy removes the new lines, and spaces at the start of a block are not displayed.
+      const listSection = (title, items) => {
+        const listItems = items
+          .filter(Boolean)
+          .map((item) => `\n<li>  ${item}</li>`)
+          .join('');
+        return listItems ? `<div><strong>${title}:</strong><ul>${listItems}</ul></div>` : '';
+      };
+      // Notes are indented as on the card: each line in its own indented block.
+      const notesSection = (title, notes) => {
+        const noteLines = notes
+          .flatMap((note) => formatAlertTextUtil(note).split('\n'))
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => `\n<div>&nbsp;&nbsp;${line}</div>`)
+          .join('');
+        return noteLines ? `<div><strong>${title}:</strong></div>${noteLines}` : '';
+      };
+
       const contentArray = [];
       if (preferredLabel) {
         contentArray.push(`<div><strong>Cell Type:</strong> ${preferredLabel}</div>`);
+      }
+      if (this.cellType.id) {
+        contentArray.push(`<div><strong>ID:</strong> ${this.cellType.id}</div>`);
       }
       if (entity) {
         contentArray.push(`<div><strong>Entity:</strong> ${entity}</div>`);
@@ -330,17 +477,26 @@ export default {
         contentArray.push(`<div><strong>Species:</strong> ${species}</div>`);
       }
       if (somaLocations?.length) {
-        const items = somaLocations.map((location) => `<li>${location}</li>`).join('');
-        contentArray.push(`<div><strong>Soma Locations:</strong><ul>${items}</ul></div>`);
+        contentArray.push(listSection('Soma Locations', somaLocations));
       }
-      const terminalItems = [
-        ...(axonTerminalLocations || []).map((location) => `${location} (presynaptic)`),
-        ...(sensoryTerminalLocations || []).map((location) => `${location} (sensory)`),
-        ...(sensoryTerminalStructures || []).map((structure) => `${structure} (sensory structure)`),
-      ];
-      if (terminalItems.length) {
-        const items = terminalItems.map((item) => `<li>${item}</li>`).join('');
-        contentArray.push(`<div><strong>Axon Terminals:</strong><ul>${items}</ul></div>`);
+      const terminalLines = [];
+      if (axonTerminalLocations?.length) {
+        terminalLines.push(
+          `<div>&nbsp;&nbsp;Central (presynaptic): ${axonTerminalLocations.join(', ')}</div>`,
+        );
+      }
+      if (sensoryTerminalLocations?.length || sensoryTerminalStructures?.length) {
+        terminalLines.push(
+          `<div>&nbsp;&nbsp;Peripheral (sensory): ${(sensoryTerminalLocations || []).join(', ')}</div>`,
+        );
+        (sensoryTerminalStructures || []).forEach((structure) => {
+          terminalLines.push(`<div>&nbsp;&nbsp;&nbsp;&nbsp;Ending type: ${structure}</div>`);
+        });
+      }
+      if (terminalLines.length) {
+        contentArray.push(
+          `<div><strong>Axon Terminals:</strong></div>${terminalLines.map((line) => `\n${line}`).join('')}`,
+        );
       }
       if (circuitRole) {
         contentArray.push(`<div><strong>Circuit Role:</strong> ${circuitRole}</div>`);
@@ -361,16 +517,22 @@ export default {
         contentArray.push(`<div><strong>Physiology:</strong> ${physiologyString}</div>`);
       }
       if (relatedCells?.length) {
-        const relatedItems = relatedCells
-          .map((cell) => cell?.label)
-          .filter(Boolean)
-          .map((label) => `<li>${label}</li>`)
-          .join('');
-        if (relatedItems) {
-          contentArray.push(
-            `<div><strong>Related Species Variants:</strong><ul>${relatedItems}</ul></div>`,
-          );
-        }
+        contentArray.push(
+          listSection(
+            'Related Species Variants',
+            relatedCells.map((cell) => cell?.label),
+          ),
+        );
+      }
+      if (equivalentCells?.length) {
+        contentArray.push(
+          listSection(
+            'Equivalent Cell Types',
+            equivalentCells
+              .filter((cell) => cell?.label)
+              .map((cell) => `${cell.label}${cell.species ? ` (${cell.species})` : ''}`),
+          ),
+        );
       }
       if (sourceNomenclatureLabel) {
         const sourceLabel = sourceNomenclature
@@ -378,56 +540,112 @@ export default {
           : sourceNomenclatureLabel;
         contentArray.push(`<div><strong>Source Publication:</strong> ${sourceLabel}</div>`);
       }
+      contentArray.push(
+        listSection(
+          'Source Data',
+          (sourceData || [])
+            .filter((dataset) => dataset?.uri)
+            .map((dataset) =>
+              dataset.label && dataset.label !== dataset.uri
+                ? `${dataset.label} (<a href="${dataset.uri}">${dataset.uri}</a>)`
+                : `<a href="${dataset.uri}">${dataset.uri}</a>`,
+            ),
+        ),
+      );
 
       if (alertNotes?.length) {
-        const alertContent = alertNotes.map((note) => formatAlertTextUtil(note)).join('\n');
-        contentArray.push(`<div><strong>Alert Notes:</strong></div>\n${alertContent}`);
+        contentArray.push(notesSection('Alert Notes', alertNotes));
       }
 
       if (curatorNotes?.length) {
-        const curatorContent = curatorNotes.map((note) => formatAlertTextUtil(note)).join('\n');
-        contentArray.push(`<div><strong>Curator Notes:</strong></div>\n${curatorContent}`);
+        contentArray.push(notesSection('Curator Notes', curatorNotes));
       }
 
-      return contentArray.join('\n');
+      return contentArray.filter(Boolean).join('\n');
     },
-    somaLocations: function () {
-      // Soma locations with UBERON curies from the API (query 35).
-      const terms = this.cellType.somaLocationTerms?.length
-        ? this.cellType.somaLocationTerms
-        : (this.cellType.somaLocations || []).map((label) => ({ label, curie: '' }));
+    /**
+     * Soma locations and axon terminals. Locations have UBERON curies from the API (query 40),
+     * so they can be shown on the map and used for dataset and connectivity searches.
+     * Axon terminals are split into the central (presynaptic) and peripheral (sensory)
+     * branches; sensory ending types are not locations and are shown as notes.
+     * Dataset search filters by the "Anatomical structure" facet,
+     * which only has the top-level organ categories (e.g. dorsal root ganglion),
+     * so it is only offered for soma locations.
+     * Connectivity search uses the UBERON curie and works for every location.
+     */
+    locationSections: function () {
+      const toLocations = (groupKey, terms, labels) => {
+        const source = terms?.length
+          ? terms
+          : (labels || []).map((label) => ({ label, curie: '' }));
+        return source
+          .filter((term) => term?.label)
+          .map((term) => ({
+            name: capitalise(term.label),
+            label: term.label,
+            curie: term.curie || '',
+            id: `${groupKey}-${term.curie || term.label}`,
+          }));
+      };
 
-      return terms
-        .filter((term) => term?.label)
-        .map((term) => ({
-          name: capitalise(term.label),
-          label: term.label,
-          curie: term.curie || '',
-          id: term.curie || term.label,
-        }));
-    },
-    terminals: function () {
-      const terminals = [
-        ...(this.cellType.axonTerminalLocations || []).map((label) => ({
-          label,
-          type: 'presynaptic',
-        })),
-        ...(this.cellType.sensoryTerminalLocations || []).map((label) => ({
-          label,
-          type: 'sensory',
-        })),
-        ...(this.cellType.sensoryTerminalStructures || []).map((label) => ({
-          label,
-          type: 'sensory structure',
-        })),
-      ];
-      return terminals.map((terminal, index) => ({
-        ...terminal,
-        key: `${terminal.type}-${terminal.label}-${index}`,
-      }));
-    },
-    hasTerminals: function () {
-      return this.terminals.length > 0;
+      const somaLocations = toLocations(
+        'soma',
+        this.cellType.somaLocationTerms,
+        this.cellType.somaLocations,
+      );
+      const centralTerminals = toLocations(
+        'central',
+        this.cellType.axonTerminalTerms,
+        this.cellType.axonTerminalLocations,
+      );
+      const peripheralTerminals = toLocations(
+        'peripheral',
+        this.cellType.sensoryTerminalTerms,
+        this.cellType.sensoryTerminalLocations,
+      );
+      const endingTypes = (this.cellType.sensoryTerminalStructures || []).filter(Boolean);
+
+      const sections = [];
+      if (somaLocations.length) {
+        sections.push({
+          key: 'soma',
+          title: 'Soma Location',
+          groups: [
+            {
+              key: 'soma',
+              label: '',
+              locations: somaLocations,
+              endingTypes: [],
+              datasetSearch: true,
+            },
+          ],
+        });
+      }
+
+      const terminalGroups = [];
+      if (centralTerminals.length) {
+        terminalGroups.push({
+          key: 'central',
+          label: 'Central (presynaptic)',
+          locations: centralTerminals,
+          endingTypes: [],
+          datasetSearch: false,
+        });
+      }
+      if (peripheralTerminals.length || endingTypes.length) {
+        terminalGroups.push({
+          key: 'peripheral',
+          label: 'Peripheral (sensory)',
+          locations: peripheralTerminals,
+          endingTypes,
+          datasetSearch: false,
+        });
+      }
+      if (terminalGroups.length) {
+        sections.push({ key: 'terminals', title: 'Axon Terminals', groups: terminalGroups });
+      }
+
+      return sections;
     },
   },
   methods: {
@@ -443,6 +661,19 @@ export default {
       }
 
       return normalizedUri.trim();
+    },
+    /**
+     * Why a marker gene has no link, shown in its tooltip so researchers can spot
+     * temporary or unmapped gene IDs in the data.
+     */
+    getMissingUriReason: function (id) {
+      if (!id) {
+        return 'This gene has no ID in the data, so it cannot be linked to a gene database.';
+      }
+      if (id.startsWith('TEMPIND:')) {
+        return 'This gene has a temporary indicator ID that is not yet mapped to a gene database (e.g. NCBI Gene), so there is no page to link to.';
+      }
+      return 'No gene database link is available for this ID yet.';
     },
     transformString: function (str) {
       if (!str) return '';
@@ -474,8 +705,9 @@ export default {
         location: 'map_sidebar_cell_card',
       });
     },
-    showSomaLocation: function (name) {
-      this.$emit('soma-location-hovered', name);
+    // The curie lets the map find the feature by id; the name is the fallback (text search).
+    showLocation: function (location) {
+      this.$emit('soma-location-hovered', location?.name, location?.curie || undefined);
     },
     openDatasetSearch: function (query) {
       this.$emit('dataset-search', {
@@ -540,6 +772,9 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+// .id-tag, shared with the connectivity explorer cards
+@use '../assets/connectivity-explorer.scss';
+
 .card {
   position: relative;
   font-family: Asap;
@@ -608,6 +843,10 @@ export default {
         color: $app-primary-color;
       }
 
+      .card-id {
+        margin: 0.5rem 0 0;
+      }
+
       .card-keywords {
         display: none;
       }
@@ -665,6 +904,13 @@ export default {
   line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+// Under the title, as in the connectivity explorer cards (0.5rem from the title).
+.card-id {
+  margin: -0.25rem 0 0.75rem;
+  line-height: 1.5;
+  letter-spacing: 1.05px;
 }
 
 .card-details-inner {
@@ -738,10 +984,22 @@ export default {
   }
 }
 
-.card-list-item-meta {
-  color: #909399;
-  font-weight: 400;
-  font-size: 12px;
+.card-list-group + .card-list-group {
+  margin-top: 0.75rem;
+}
+
+.card-list-group-label {
+  margin-bottom: 0.25rem;
+  color: $mediumGrey;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.card-list-group-note {
+  margin-top: 0.25rem;
+  padding-left: 0.5rem;
+  color: $mediumGrey;
+  font-size: 13px;
 }
 
 .neuron-populations-button {
@@ -900,6 +1158,18 @@ export default {
   sup {
     font-size: 0.75em;
     line-height: 1;
+  }
+
+  &--disabled {
+    border-style: dashed;
+    border-color: #c0c4cc;
+    color: #909399;
+    background-color: #f5f5f5;
+    cursor: not-allowed;
+
+    &:hover {
+      background-image: none;
+    }
   }
 }
 
@@ -1084,6 +1354,86 @@ export default {
 
   &:hover {
     background-color: rgba($app-primary-color, 0.08);
+  }
+}
+
+:deep(.el-popper.popover-map-pin.popover-species-hint) {
+  // Fixed width (the :width prop), so a long button leaves too little room on the right
+  // and the popover flips to the top instead of shrinking into the gap.
+  // popover-map-pin sets min-width: max-content, which would override the width.
+  min-width: 0;
+  white-space: normal;
+  color: $text-color;
+  font-weight: normal;
+}
+
+:deep(.el-popper.popover-map-pin.popover-marker-gene-hint) {
+  // Fixed width so the explanation wraps (popover-map-pin sets min-width: max-content).
+  min-width: 0;
+  white-space: normal;
+  color: $text-color;
+  font-weight: normal;
+}
+
+.marker-gene-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  code {
+    font-size: 11px;
+    word-break: break-all;
+  }
+}
+
+.marker-gene-hint-title {
+  font-weight: 600;
+}
+
+.equivalent-cell-item {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 14px 14px;
+  text-align: left;
+  background-color: $app-primary-color;
+  border-color: $app-primary-color;
+  color: #fff;
+
+  &:hover {
+    color: #fff !important;
+    background-color: #ac76c5 !important;
+    border: 1px solid #ac76c5 !important;
+
+    .species-tag {
+      background-color: #c799dd !important;
+    }
+  }
+
+  .species-tag {
+    color: #fff !important;
+    background-color: #ac76c5 !important;
+    border: 0 none !important;
+  }
+}
+
+.species-tag {
+  padding: 0 6px;
+  border: 1px solid $lineColor1;
+  border-radius: 10px;
+  background-color: $background;
+  color: $mediumGrey;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+
+  &.species-tag--other {
+    border-color: rgba($app-primary-color, 0.4);
+    background-color: rgba($app-primary-color, 0.08);
+    color: $app-primary-color;
+    font-weight: 500;
   }
 }
 </style>
