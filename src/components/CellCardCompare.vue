@@ -32,6 +32,7 @@
           inside the dialog: CopyToClipboard's tooltip opens behind the dialog.
         -->
         <el-tooltip
+          ref="copyTooltip"
           :content="copyLabel"
           placement="bottom"
           effect="clipboard-tooltip"
@@ -210,6 +211,10 @@ export default {
         console.error('Could not copy the comparison to the clipboard', error);
         this.copyLabel = 'Error trying to copy to clipboard!';
       }
+      // Re-position the tooltip for its new text: Element Plus does not follow the size of
+      // a tooltip whose content was mounted when it opened, so its arrow would be off.
+      await this.$nextTick();
+      this.$refs.copyTooltip?.updatePopper?.();
     },
     resetCopyLabel: function () {
       this.copyHideAfter = 0;
