@@ -297,6 +297,10 @@ export default {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+
+  :deep(.el-switch__label--right) {
+    margin-left: 0;
+  }
 }
 
 // A middle dot between the toolbar items.
