@@ -58,9 +58,11 @@ async function loadCellCards(envVars) {
     }
 
     const data = await fetchCellCardsJson(url);
+    // Keep the card's own id (e.g. "npokb:916"), as the API does: relatedCells link to it.
+    // Only a card without an id gets a generated one, so the list keys stay unique.
     const cellTypes = (data?.DEFAULT_CELL_TYPES || []).map((cellType) => ({
       ...cellType,
-      id: generateUUID(),
+      id: String(cellType.id || '').trim() || generateUUID(),
     }));
     return { source, cellTypes, genes: data?.DEFAULT_GENES || [] };
   }
