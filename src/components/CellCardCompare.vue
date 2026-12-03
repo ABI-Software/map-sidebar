@@ -5,11 +5,25 @@
     top="5vh"
     :append-to="dialogContainer"
     destroy-on-close
+    :show-close="false"
     class="cell-card-compare-dialog"
     @close="$emit('close')"
   >
     <template #header>
-      <div class="compare-title">{{ title }}</div>
+      <div class="compare-title-row">
+        <div class="compare-title">{{ title }}</div>
+        <!-- The same Close button as on the cell cards -->
+        <el-popover width="auto" trigger="hover" :teleported="false" popper-class="popover-map-pin">
+          <template #reference>
+            <el-button class="button-circle" circle aria-label="Close" @click="$emit('close')">
+              <el-icon color="white">
+                <el-icon-close />
+              </el-icon>
+            </el-button>
+          </template>
+          <span>Close</span>
+        </el-popover>
+      </div>
       <div class="compare-toolbar">
         <span class="compare-toolbar-item">
           <span class="id-tag">{{ cardId }}</span>
@@ -260,9 +274,15 @@ export default {
 
 // The same fonts and colours as an open cell card (CellCard.vue).
 // The title, as on an open card.
-.compare-title {
+.compare-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
   margin-bottom: 0.75rem;
-  padding-right: 1.5rem; // room for the dialog's close button
+}
+
+.compare-title {
   font-family: Asap;
   font-size: 18px;
   font-weight: bold;
@@ -277,7 +297,6 @@ export default {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  padding-right: 1.5rem; // room for the dialog's close button
   font-family: Asap;
   font-size: 14px;
   color: $text-color;
@@ -345,6 +364,40 @@ export default {
 
   &.is-disabled {
     border-color: #dab3ec !important;
+  }
+}
+
+// As the Close button and its hover hint on the cell cards (CellCard.vue).
+.button-circle {
+  flex-shrink: 0;
+  margin: 0;
+  width: 24px !important;
+  height: 24px !important;
+  border: 1px solid $app-primary-color !important;
+
+  &,
+  &:hover,
+  &:focus,
+  &:active {
+    background-color: $app-primary-color;
+    border-color: $app-primary-color !important;
+  }
+}
+
+:deep(.el-popper.popover-map-pin) {
+  padding: 4px 10px;
+  min-width: max-content;
+  font-family: Asap;
+  font-size: 12px;
+  line-height: inherit;
+  color: inherit;
+  background: #f3ecf6 !important;
+  border: 1px solid $app-primary-color;
+
+  & .el-popper__arrow::before {
+    border: 1px solid;
+    border-color: $app-primary-color;
+    background: #f3ecf6;
   }
 }
 
@@ -464,15 +517,14 @@ export default {
 .cell-card-compare-dialog {
   font-family: Asap;
   border-radius: 5px;
-  border-top: 3px solid $app-primary-color;
+  // Floating above the map.
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.18),
+    0 2px 8px rgba(0, 0, 0, 0.08);
 
   .el-dialog__body {
     max-height: 75vh;
     overflow-y: auto;
-  }
-
-  .el-dialog__headerbtn:hover .el-dialog__close {
-    color: $app-primary-color;
   }
 }
 </style>
