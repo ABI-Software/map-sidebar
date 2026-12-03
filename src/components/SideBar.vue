@@ -131,7 +131,7 @@ export default {
         { title: 'Dataset Explorer', id: 1, type: 'datasetExplorer', closable: false },
         { title: 'Connectivity Explorer', id: 2, type: 'connectivityExplorer', closable: false },
         { title: 'Annotation', id: 3, type: 'annotation', closable: true },
-        { title: 'Cell Card Explorer', id: 4, type: 'cellCardExplorer', closable: false },
+        { title: 'Cell Type Explorer', id: 4, type: 'cellCardExplorer', closable: false },
       ],
     },
     /**
@@ -258,7 +258,7 @@ export default {
       }
     },
     /**
-     * This event is emitted when the mouse hover on or off a soma location in cell card explorer.
+     * This event is emitted when the mouse hover on or off a soma location in cell type explorer.
      * @param name Soma location
      */
     /**
@@ -509,7 +509,7 @@ export default {
         this.state.connectivity.filters = connectivityExplorerTabRef.getFilters();
       }
 
-      // Update cell card explorer state if available
+      // Update cell type explorer state if available
       const cellCardExplorerTabRef = this.getTabRef(undefined, 'cellCardExplorer');
       if (cellCardExplorerTabRef) {
         this.state.cellCards.search = cellCardExplorerTabRef.getSearch();

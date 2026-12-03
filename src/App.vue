@@ -15,7 +15,7 @@
       <el-button @click="getFacets">Get facets</el-button>
       <el-button @click="toggleCreateData">Create Data/Annotation</el-button>
       <el-button @click="openConnectivitySearch()">Connectivity Search</el-button>
-      <el-button @click="showCellCardExplorer()">Show Cell Card Explorer</el-button>
+      <el-button @click="showCellCardExplorer()">Show Cell Type Explorer</el-button>
     </div>
     <SideBar
       :envVars="envVars"

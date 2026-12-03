@@ -277,7 +277,7 @@ export default {
           const facetItem = children[i];
           //copy the facets into
           if (children[i].facetPropPath !== 'supportingAwards.consortium.name') {
-            // `sourceNomenclatureLabel` is from cell card explorer filters
+            // `sourceNomenclatureLabel` is from cell type explorer filters
             if (parentKey === 'sourceNomenclatureLabel') {
               children[i].label = facetItem.label;
             } else {
