@@ -222,6 +222,8 @@ export default {
         cellCards: {
           search: '',
           filters: [],
+          // The open card, so a share link opens it again.
+          activeCardId: '',
         },
         connectivityEntries: [],
         annotationEntries: [],
@@ -336,13 +338,20 @@ export default {
         datasetExplorerTabRef.openSearch(facets, query);
       });
     },
-    openCellCardExplorerSearch: function (filters, query) {
+    /**
+     * Open the cell type explorer with a search and filters, and the card of `cellTypeId`
+     * when given (e.g. from a URL or a share link).
+     */
+    openCellCardExplorerSearch: function (filters, query, cellTypeId = '') {
       this.drawerOpen = true;
       // Because refs are in v-for, nextTick is needed here
       this.$nextTick(() => {
         const cellCardExplorerTabRef = this.getTabRef(undefined, 'cellCardExplorer', true);
-        if (cellCardExplorerTabRef && typeof cellCardExplorerTabRef.openSearch === 'function') {
-          cellCardExplorerTabRef.openSearch(filters, query);
+        if (!cellCardExplorerTabRef) return;
+        if (cellTypeId && typeof cellCardExplorerTabRef.openCellType === 'function') {
+          cellCardExplorerTabRef.openCellType(cellTypeId, filters || [], query || '');
+        } else if (typeof cellCardExplorerTabRef.openSearch === 'function') {
+          cellCardExplorerTabRef.openSearch(filters || [], query || '');
         }
       });
     },
@@ -514,6 +523,7 @@ export default {
       if (cellCardExplorerTabRef) {
         this.state.cellCards.search = cellCardExplorerTabRef.getSearch();
         this.state.cellCards.filters = cellCardExplorerTabRef.getFilters();
+        this.state.cellCards.activeCardId = cellCardExplorerTabRef.getActiveCardId();
       }
 
       // Update connectivity entries if available
@@ -554,6 +564,7 @@ export default {
       const connectivitySearch = this.state.connectivity.search;
       const cellCardFilters = this.state.cellCards.filters || [];
       const cellCardSearch = this.state.cellCards.search || '';
+      const cellCardActiveId = this.state.cellCards.activeCardId || '';
 
       if (datasetFilters.length || datasetSearch) {
         this.openSearch(datasetFilters, datasetSearch);
@@ -563,8 +574,8 @@ export default {
         this.openConnectivitySearch(connectivityFilters, connectivitySearch);
       }
 
-      if (cellCardFilters.length || cellCardSearch) {
-        this.openCellCardExplorerSearch(cellCardFilters, cellCardSearch);
+      if (cellCardFilters.length || cellCardSearch || cellCardActiveId) {
+        this.openCellCardExplorerSearch(cellCardFilters, cellCardSearch, cellCardActiveId);
       }
 
       if (state.activeTabId) {

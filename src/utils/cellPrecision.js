@@ -8,13 +8,39 @@
 
 // Display names and chip colours of the source publications, keyed by DOI.
 // The API returns the publication link (`reference`) but no short name for it.
+// nervoSensusLabel: the publication's name in the NervoSensus app (its source label, used in
+// its links); none for a publication the app does not have.
 const SOURCE_PUBLICATIONS = {
-  '10.1126/sciadv.adj9173': { label: 'CSA paper', color: '#667eea' },
-  '10.1101/2025.11.05.686654': { label: 'big DRG paper', color: '#f59e0b' },
-  '10.1126/scitranslmed.abj8186': { label: 'Tavares-Ferreira et al., 2022', color: '#22c55e' },
-  '10.1038/s41593-024-01794-1': { label: 'Yu et al., 2024', color: '#ef4444' },
-  '10.1038/s42003-025-08315-1': { label: 'Krauter et al., 2025', color: '#8b5cf6' },
-  '10.1016/j.cell.2024.02.006': { label: 'Qi et al., 2024', color: '#06b6d4' },
+  '10.1126/sciadv.adj9173': {
+    label: 'CSA paper',
+    color: '#667eea',
+    nervoSensusLabel: 'Bhuiyan et al., 2024',
+  },
+  '10.1101/2025.11.05.686654': {
+    label: 'big DRG paper',
+    color: '#f59e0b',
+    nervoSensusLabel: 'Bhuiyan et al., 2025',
+  },
+  '10.1126/scitranslmed.abj8186': {
+    label: 'Tavares-Ferreira et al., 2022',
+    color: '#22c55e',
+    nervoSensusLabel: 'Tavares-Ferreira et al., 2022',
+  },
+  '10.1038/s41593-024-01794-1': {
+    label: 'Yu et al., 2024',
+    color: '#ef4444',
+    nervoSensusLabel: 'Yu et al., 2024',
+  },
+  '10.1038/s42003-025-08315-1': {
+    label: 'Krauter et al., 2025',
+    color: '#8b5cf6',
+    nervoSensusLabel: 'Krauter et al., 2025',
+  },
+  '10.1016/j.cell.2024.02.006': {
+    label: 'Qi et al., 2024',
+    color: '#06b6d4',
+    nervoSensusLabel: 'Qi et al., 2024',
+  },
   '10.1038/s41467-021-21725-z': { label: 'Kupari et al., 2021', color: '#ec4899' },
 };
 
@@ -457,6 +483,7 @@ function getCellTermIds(cells) {
 export {
   buildCellCards,
   getCellTermIds,
+  getDoi,
   parseCellLabel,
   parseAlert,
   decodeEntities,

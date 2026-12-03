@@ -160,6 +160,26 @@ function isCompareAvailable(envVars) {
   );
 }
 
+/**
+ * The cell type ids in the NervoSensus data (CELL_CARDS_JSON_API), so the cards only link to
+ * NervoSensus pages that exist. Uses the same cache as the JSON cell cards.
+ * @returns {Promise<Set<string>|null>} null when the NervoSensus data is not configured or
+ *          does not load (then the links are not checked)
+ */
+async function loadNervoSensusIds(envVars) {
+  const url = envVars?.CELL_CARDS_JSON_API;
+  if (!url) return null;
+  try {
+    const data = await fetchCellCardsJson(url);
+    return new Set(
+      (data?.DEFAULT_CELL_TYPES || []).map((cellType) => String(cellType?.id || '').trim()),
+    );
+  } catch (error) {
+    console.warn('NervoSensus cell type ids are not available:', error);
+    return null;
+  }
+}
+
 export {
   CELL_CARDS_DATA_SOURCE_NAMES,
   CELL_CARDS_DATA_SOURCES,
@@ -168,4 +188,5 @@ export {
   isCompareAvailable,
   loadCellCards,
   loadCellCardsFrom,
+  loadNervoSensusIds,
 };

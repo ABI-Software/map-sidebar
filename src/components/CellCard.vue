@@ -291,6 +291,39 @@
             </a>
           </p>
         </div>
+        <!-- More on this cell type in the NervoSensus app (views this explorer does not have) -->
+        <div
+          v-if="nervoSensusLinks.detail || nervoSensusLinks.concordance"
+          class="card-section nervosensus-section"
+        >
+          <div class="card-section-title">Explore in NervoSensus</div>
+          <div class="nervosensus-links">
+            <a
+              v-if="nervoSensusLinks.detail"
+              class="source-data-link"
+              :href="nervoSensusLinks.detail"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="The full detail page of this cell type in NervoSensus"
+              @click="onNervoSensusLinkClick('detail', nervoSensusLinks.detail)"
+            >
+              Cell type details
+              <IconOpenExternal class="external-link-icon" />
+            </a>
+            <a
+              v-if="nervoSensusLinks.concordance"
+              class="source-data-link"
+              :href="nervoSensusLinks.concordance"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="`How the cell types of ${nervoSensusLinks.sourceLabel} line up with the other atlases`"
+              @click="onNervoSensusLinkClick('concordance', nervoSensusLinks.concordance)"
+            >
+              Source concordance
+              <IconOpenExternal class="external-link-icon" />
+            </a>
+          </div>
+        </div>
         <div
           class="card-section"
           v-if="cellType.alertNotes?.length || cellType.curatorNotes?.length"
@@ -364,6 +397,11 @@ export default {
     showCompare: {
       type: Boolean,
       default: false,
+    },
+    // Links to the NervoSensus app: { detail, concordance, sourceLabel } ('' when none).
+    nervoSensusLinks: {
+      type: Object,
+      default: () => ({ detail: '', concordance: '', sourceLabel: '' }),
     },
   },
   emits: [
@@ -784,6 +822,14 @@ export default {
       this.$emit('connectivity-search', {
         facets: facets,
         query: '',
+      });
+    },
+    onNervoSensusLinkClick: function (linkType, url) {
+      EventBus.emit('trackEvent', {
+        event_name: 'portal_maps_cell_card_nervosensus',
+        category: linkType,
+        file_path: url,
+        location: 'map_sidebar_cell_card',
       });
     },
     openNeuronPopulationSearch: function () {
@@ -1264,6 +1310,12 @@ export default {
   &:hover {
     background-image: linear-gradient(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.12));
   }
+}
+
+.nervosensus-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 // Source data (datasets) is not the source publication,

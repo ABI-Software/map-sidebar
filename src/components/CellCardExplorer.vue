@@ -85,6 +85,7 @@
         :cellType="cellType"
         :isActive="activeCardId === cellType.id"
         :showCompare="compareAvailable"
+        :nervoSensusLinks="getCardNervoSensusLinks(cellType)"
         @compare="compareCardId = $event"
         @open="openCard(cellType.id)"
         @close="closeCard"
@@ -125,7 +126,12 @@ import CellCard from './CellCard.vue';
 import CellCardCompare from './CellCardCompare.vue';
 import { capitalise } from '../utils/common.js';
 import { fetchCellPaths } from '../services/cellPrecisionQueries.js';
-import { isCompareAvailable, loadCellCards } from '../services/cellCardsDataSource.js';
+import {
+  isCompareAvailable,
+  loadCellCards,
+  loadNervoSensusIds,
+} from '../services/cellCardsDataSource.js';
+import { getNervoSensusLinks } from '../utils/nervoSensusLinks.js';
 import { MapSvgIcon } from '@abi-software/svg-sprite';
 
 export default {
@@ -170,6 +176,10 @@ export default {
       activeCardId: null,
       // Card to open after SearchFilters emits the filters set by syncCascaderFromActiveFilters.
       pendingCardId: null,
+      // openCellType called while the cards are loading: done once they are loaded.
+      pendingOpenCellType: null,
+      // The cell type ids NervoSensus has (null: not known), for the links to it.
+      nervoSensusIds: null,
       cascaderIsReady: false,
       geneBaseToDisplay: {},
       geneDisplayToBase: {},
@@ -179,6 +189,14 @@ export default {
     // The Compare button (JSON vs API) is a dev option; it does not reload the cards.
     compareAvailable: function () {
       return isCompareAvailable(this.envVars);
+    },
+    // The NervoSensus app's URL, for the links from the cards to it ('' hides them).
+    nervoSensusUrl: function () {
+      return String(this.envVars?.NERVOSENSUS_URL || '').trim();
+    },
+    // Changes when the NervoSensus app or its data change: the known ids are loaded again.
+    nervoSensusKey: function () {
+      return [this.nervoSensusUrl, this.envVars?.CELL_CARDS_JSON_API].join('|');
     },
     // Changes when the data source ('api' or 'json') or its URLs change.
     cellCardsDataSourceKey: function () {
@@ -212,6 +230,10 @@ export default {
       if (newKey !== oldKey) {
         this.reloadCellTypes();
       }
+    },
+    nervoSensusKey: {
+      handler: 'fetchNervoSensusIds',
+      immediate: true,
     },
   },
   mounted: function () {
@@ -265,6 +287,12 @@ export default {
         this.filterOptions = this.buildFilterOptions(cellTypes);
         this.emitSomaLocations(this.filterOptions);
         this.syncActiveSpeciesFilters();
+
+        if (this.pendingOpenCellType) {
+          const { cellTypeId, filters, query } = this.pendingOpenCellType;
+          this.pendingOpenCellType = null;
+          this.openCellType(cellTypeId, filters, query);
+        }
       } catch (error) {
         console.error('Error fetching cell types:', error);
       } finally {
@@ -305,12 +333,19 @@ export default {
       this.start = 0;
       this.searchInput = String(query || '').trim();
 
-      const openSearchFilters = filters.map((filter) => {
+      const openSearchFilters = (filters || []).map((filter) => {
+        const facetPropPath = filter.facetPropPath || this.getFacetPropPath(filter.term);
+        // A gene is shown by its display name (e.g. TRPM8), as in the filter options.
+        const facet =
+          facetPropPath === 'geneBaseNames'
+            ? this.geneBaseToDisplay[String(filter.facet || '').toLowerCase()] ||
+              capitalise(filter.facet || '')
+            : capitalise(filter.facet || '');
         return {
-          facetPropPath: 'somaLocations',
-          facet: capitalise(filter.facet || ''),
+          facetPropPath,
+          facet,
           term: filter.term || '',
-          tagLabel: capitalise(filter.facet || ''),
+          tagLabel: facet,
         };
       });
       const normalizedActiveSpecies = this.getValidatedActiveSpecies();
@@ -329,6 +364,90 @@ export default {
       this.emitSomaLocations(this.filterOptions);
       this.searchHistoryUpdate(this.activeFilters, this.searchInput);
       this.$nextTick(() => this.scrollToTop());
+    },
+    /**
+     * The card property a filter term is about; soma location for any other term
+     * (as the soma location filters from the map, which have no facetPropPath).
+     */
+    getFacetPropPath: function (term) {
+      const facetPropPaths = {
+        species: 'species',
+        'soma location': 'somaLocations',
+        gene: 'geneBaseNames',
+        source: 'sourceNomenclatureLabel',
+      };
+      return facetPropPaths[this.normalizeFacetValue(term)] || 'somaLocations';
+    },
+    /**
+     * Open the explorer on a cell type (e.g. from a URL or a share link), with a search and
+     * filters ({ facet, term: 'Species' | 'Soma location' | 'Gene' | 'Source' }).
+     * The card is opened even when the search or filters would hide it: those are relaxed.
+     */
+    openCellType: function (cellTypeId, filters = [], query = '') {
+      const id = String(cellTypeId || '').trim();
+      // The cards are loading: open it once they are loaded (with the filters, as loading
+      // sets the species filters from the map again).
+      if (!this.allCellTypes.length && this.loadingCards) {
+        this.pendingOpenCellType = { cellTypeId: id, filters, query };
+        return;
+      }
+
+      this.openSearch(filters, query);
+      if (!id) return;
+
+      const cellType = this.allCellTypes.find((ct) => ct.id === id);
+      if (!cellType) {
+        ElMessage({
+          message: `Cell type ${id} is not in the cell type explorer.`,
+          type: 'info',
+          showClose: true,
+          duration: 3000,
+        });
+        return;
+      }
+
+      if (!this.matchSearchQuery(cellType, this.normalizeSearchTerms(this.searchInput))) {
+        this.searchInput = '';
+      }
+      // Drop the filter groups (terms) that would hide the card.
+      const termsHidingCard = new Set(
+        this.activeFilters
+          .filter((filter) => this.normalizeFacetValue(filter.facet) !== 'show all')
+          .map((filter) => this.normalizeFacetValue(filter.term))
+          .filter((term) => {
+            return !this.activeFilters.some((filter) => {
+              return (
+                this.normalizeFacetValue(filter.term) === term &&
+                this.matchFieldFilter(cellType, filter)
+              );
+            });
+          }),
+      );
+      if (termsHidingCard.size) {
+        this.activeFilters = this.activeFilters.filter((filter) => {
+          return !termsHidingCard.has(this.normalizeFacetValue(filter.term));
+        });
+      }
+
+      this.revealCard(id);
+      // SearchFilters emits the filters again (filterUpdate), which would close the card.
+      this.pendingCardId = id;
+      this.syncCascaderFromActiveFilters();
+      this.emitSomaLocations(this.filterOptions);
+    },
+    fetchNervoSensusIds: async function () {
+      const key = this.nervoSensusKey;
+      if (!this.nervoSensusUrl) {
+        this.nervoSensusIds = null;
+        return;
+      }
+      const ids = await loadNervoSensusIds(this.envVars);
+      if (key === this.nervoSensusKey) {
+        this.nervoSensusIds = ids;
+      }
+    },
+    getCardNervoSensusLinks: function (cellType) {
+      return getNervoSensusLinks(this.nervoSensusUrl, cellType, this.nervoSensusIds);
     },
     clearSearchClicked: function () {
       this.searchInput = '';
@@ -996,6 +1115,9 @@ export default {
     },
     getSearch: function () {
       return this.searchInput;
+    },
+    getActiveCardId: function () {
+      return this.activeCardId || '';
     },
     getFilters: function () {
       const hasFilters = this.activeFilters.some((f) => f.facet.toLowerCase() !== 'show all');
