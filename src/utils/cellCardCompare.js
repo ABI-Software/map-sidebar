@@ -129,8 +129,6 @@ const linkItems = (links) =>
 /**
  * label:       the section title, as on the card
  * items(card): the field's items
- * labelOnly:   a 'changed' item is not counted as a difference: the linked cells' labels
- *              and species come from their own cards, which are compared there
  */
 const FIELDS = [
   { key: 'id', label: 'ID', items: (card) => textItems(card.id) },
@@ -176,13 +174,11 @@ const FIELDS = [
     key: 'relatedCells',
     label: 'Related species variants',
     items: (card) => cellItems(card.relatedCells),
-    labelOnly: true,
   },
   {
     key: 'equivalentCells',
     label: 'Equivalent cell types',
     items: (card) => cellItems(card.equivalentCells),
-    labelOnly: true,
   },
   { key: 'alertNotes', label: 'Alert notes', items: (card) => textItems(card.alertNotes) },
   { key: 'curatorNotes', label: 'Curator notes', items: (card) => textItems(card.curatorNotes) },
@@ -224,9 +220,8 @@ function compareField(field, jsonCard, apiCard) {
 
   const json = mark(jsonItems, apiItems);
   const api = mark(apiItems, jsonItems);
-  const differs = [...json, ...api].some(
-    (item) => item.status === 'only' || (item.status === 'changed' && !field.labelOnly),
-  );
+  // Any item not the same on both sides (highlighted) makes the field differ.
+  const differs = [...json, ...api].some((item) => item.status !== 'same');
   return { json, api, differs };
 }
 
