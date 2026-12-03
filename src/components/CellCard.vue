@@ -36,6 +36,22 @@
       </div>
       <div class="title-buttons" @click.stop>
         <CopyToClipboard @copied="onCopied" :content="updatedCopyContent" />
+        <el-popover
+          v-if="showCompare"
+          width="auto"
+          trigger="hover"
+          :teleported="false"
+          popper-class="popover-map-pin"
+        >
+          <template #reference>
+            <el-button class="button-circle" circle @click="$emit('compare', cellType.id)">
+              <el-icon color="white">
+                <el-icon-switch />
+              </el-icon>
+            </el-button>
+          </template>
+          <span>Compare JSON and API</span>
+        </el-popover>
         <el-popover width="auto" trigger="hover" :teleported="false" popper-class="popover-map-pin">
           <template #reference>
             <el-button class="button-circle" circle @click="closeCard">
@@ -344,10 +360,16 @@ export default {
       type: Boolean,
       default: false,
     },
+    // Show the Compare button (JSON vs API), a dev option.
+    showCompare: {
+      type: Boolean,
+      default: false,
+    },
   },
   emits: [
     'open',
     'close',
+    'compare',
     'soma-location-hovered',
     'dataset-search',
     'connectivity-search',

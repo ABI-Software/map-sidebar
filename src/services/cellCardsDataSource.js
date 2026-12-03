@@ -111,4 +111,28 @@ async function loadCellCards(envVars) {
   return { source, cellTypes, genes: null };
 }
 
-export { CELL_CARDS_DATA_SOURCES, getCellCardsDataSource, loadCellCards };
+/**
+ * Load the cell cards from the given source ('api' or 'json'), whichever source is selected.
+ * Uses the same caches as loadCellCards.
+ */
+function loadCellCardsFrom(envVars, source) {
+  return loadCellCards({ ...envVars, CELL_CARDS_DATA_SOURCE: source });
+}
+
+/**
+ * Comparing a card between the JSON and the API is a dev option (CELL_CARDS_COMPARE),
+ * and needs both sources to be configured.
+ */
+function isCompareAvailable(envVars) {
+  return Boolean(
+    envVars?.CELL_CARDS_COMPARE && envVars?.CELL_CARDS_API && envVars?.CELL_CARDS_JSON_API,
+  );
+}
+
+export {
+  CELL_CARDS_DATA_SOURCES,
+  getCellCardsDataSource,
+  isCompareAvailable,
+  loadCellCards,
+  loadCellCardsFrom,
+};

@@ -84,6 +84,8 @@
         :key="cellType.id"
         :cellType="cellType"
         :isActive="activeCardId === cellType.id"
+        :showCompare="compareAvailable"
+        @compare="compareCardId = $event"
         @open="openCard(cellType.id)"
         @close="closeCard"
         @dataset-search="onDatasetSearch"
@@ -103,6 +105,13 @@
         @current-change="pageChange"
       ></el-pagination>
     </div>
+
+    <CellCardCompare
+      v-if="compareAvailable"
+      :cardId="compareCardId"
+      :envVars="envVars"
+      @close="compareCardId = ''"
+    />
   </el-card>
 </template>
 
@@ -113,9 +122,10 @@ import SearchFilters from './SearchFilters.vue';
 import SearchHistory from './SearchHistory.vue';
 import EventBus from './EventBus.js';
 import CellCard from './CellCard.vue';
+import CellCardCompare from './CellCardCompare.vue';
 import { capitalise } from '../utils/common.js';
 import { fetchCellPaths } from '../services/cellPrecisionQueries.js';
-import { loadCellCards } from '../services/cellCardsDataSource.js';
+import { isCompareAvailable, loadCellCards } from '../services/cellCardsDataSource.js';
 import { MapSvgIcon } from '@abi-software/svg-sprite';
 
 export default {
@@ -123,6 +133,7 @@ export default {
     SearchFilters,
     SearchHistory,
     CellCard,
+    CellCardCompare,
     MapSvgIcon,
   },
   name: 'CellCardExplorer',
@@ -145,6 +156,8 @@ export default {
         display: 'flex',
       },
       allCellTypes: [],
+      // The card shown in the compare dialog (JSON vs API); empty when it is closed.
+      compareCardId: '',
       cellTypes: [],
       filterOptions: [],
       activeFilters: [],
@@ -163,6 +176,10 @@ export default {
     };
   },
   computed: {
+    // The Compare button (JSON vs API) is a dev option; it does not reload the cards.
+    compareAvailable: function () {
+      return isCompareAvailable(this.envVars);
+    },
     // Changes when the data source ('api' or 'json') or its URLs change.
     cellCardsDataSourceKey: function () {
       return [
