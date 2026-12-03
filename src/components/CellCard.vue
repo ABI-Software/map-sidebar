@@ -449,13 +449,13 @@ export default {
           type: 'concordance',
           label: 'Concordance',
           url: concordance,
-          hint: `How the cell types of ${sourceLabel} line up with the other atlases, in NervoSensus`,
+          hint: `What the other atlases call the cell types of ${sourceLabel}, in NervoSensus`,
         },
         {
           type: 'compare',
           label: 'Compare',
           url: compare,
-          hint: `The cell types of ${sourceLabel} side by side with their counterparts in the other atlases, in NervoSensus`,
+          hint: `How the cell types of ${sourceLabel} relate to those of the other atlases (equivalent, parent, subtype), as stated by its authors, in NervoSensus`,
         },
       ].filter((sourceView) => sourceView.url);
     },
@@ -1393,19 +1393,21 @@ export default {
   color: white;
 }
 
-// Source data (datasets) is not the source publication,
-// so it does not use the publication's colour.
+// Source data (datasets) is not the source publication, so it does not use the publication's
+// colour: a primary button, as the card's other purple buttons (e.g. the Notes chip).
+// Also used by the NervoSensus links under the source publication.
 .source-data-link {
   display: inline-block;
   padding: 4px 8px;
   border: 1px solid $app-primary-color;
   border-radius: 4px;
-  color: $app-primary-color;
-  background-color: #f9f2fc;
+  color: #fff;
+  background-color: $app-primary-color;
   text-decoration: none;
 
   &:hover {
-    background-image: linear-gradient(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.05));
+    background-color: #ac76c5;
+    border-color: #ac76c5;
   }
 }
 
