@@ -4,6 +4,8 @@
  * - ?detail=<id>: the cell type's full detail page (ids are the same npokb CURIEs as ours)
  * - ?view=concordance&anchor=<source>&compare=<source|source>: how the cell types of one
  *   source publication line up with the other atlases
+ * - ?view=compare&anchor=<source>&compare=<source|source>: the cell types of one source
+ *   publication side by side with their counterparts in the other atlases
  * The app's URL is a setting (NERVOSENSUS_URL), as it can change.
  */
 import { SOURCE_PUBLICATIONS, getDoi } from './cellPrecision.js';
@@ -45,28 +47,33 @@ function getCellTypeDetailUrl(baseUrl, cellType, knownIds = null) {
 }
 
 /**
- * The concordance of the card's source publication with the other sources in NervoSensus, or ''.
+ * A NervoSensus view ('concordance' or 'compare') anchored on the card's source publication,
+ * with the other sources as the columns, or ''.
  */
-function getSourceConcordanceUrl(baseUrl, cellType) {
+function getSourceViewUrl(baseUrl, cellType, view) {
   const anchor = getNervoSensusSourceLabel(cellType);
   if (!anchor) return '';
   return buildUrl(baseUrl, {
-    view: 'concordance',
+    view,
     anchor,
     compare: NERVOSENSUS_SOURCES.filter((source) => source !== anchor).join('|'),
   });
 }
 
+const NO_LINKS = { detail: '', concordance: '', compare: '', sourceLabel: '' };
+
 /**
- * The card's links to NervoSensus: { detail, concordance, sourceLabel } ('' when none).
+ * The card's links to NervoSensus ('' when none):
+ * { detail, concordance, compare, sourceLabel: the NervoSensus name of the card's source }
  */
 function getNervoSensusLinks(baseUrl, cellType, knownIds = null) {
-  if (!String(baseUrl || '').trim()) return { detail: '', concordance: '', sourceLabel: '' };
+  if (!String(baseUrl || '').trim()) return { ...NO_LINKS };
   return {
     detail: getCellTypeDetailUrl(baseUrl, cellType, knownIds),
-    concordance: getSourceConcordanceUrl(baseUrl, cellType),
+    concordance: getSourceViewUrl(baseUrl, cellType, 'concordance'),
+    compare: getSourceViewUrl(baseUrl, cellType, 'compare'),
     sourceLabel: getNervoSensusSourceLabel(cellType),
   };
 }
 
-export { getCellTypeDetailUrl, getSourceConcordanceUrl, getNervoSensusLinks };
+export { NO_LINKS, getCellTypeDetailUrl, getSourceViewUrl, getNervoSensusLinks };

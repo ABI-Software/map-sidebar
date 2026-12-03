@@ -52,6 +52,29 @@
           </template>
           <span>Compare NervoSensus and SCKAN data</span>
         </el-popover>
+        <el-popover
+          v-if="nervoSensusLinks.detail"
+          width="auto"
+          trigger="hover"
+          :teleported="false"
+          popper-class="popover-map-pin"
+        >
+          <template #reference>
+            <el-button
+              class="button-circle"
+              circle
+              tag="a"
+              :href="nervoSensusLinks.detail"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Explore this cell type in NervoSensus"
+              @click="onNervoSensusLinkClick('detail', nervoSensusLinks.detail)"
+            >
+              <IconOpenExternal class="button-circle-icon" />
+            </el-button>
+          </template>
+          <span>Explore this cell type in NervoSensus</span>
+        </el-popover>
         <el-popover width="auto" trigger="hover" :teleported="false" popper-class="popover-map-pin">
           <template #reference>
             <el-button class="button-circle" circle @click="closeCard">
@@ -276,6 +299,33 @@
               <IconOpenExternal class="external-link-icon" />
             </a>
           </p>
+          <!-- This publication's views in NervoSensus, which may name it differently -->
+          <div v-if="nervoSensusSourceViews.length" class="nervosensus-source">
+            <span class="nervosensus-source-label">{{ nervoSensusSourceIntro }}</span>
+            <el-popover
+              v-for="sourceView in nervoSensusSourceViews"
+              :key="sourceView.type"
+              :width="240"
+              trigger="hover"
+              placement="top"
+              :teleported="false"
+              popper-class="popover-map-pin popover-nervosensus-hint"
+            >
+              <template #reference>
+                <a
+                  class="source-data-link nervosensus-source-link"
+                  :href="sourceView.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  @click="onNervoSensusLinkClick(sourceView.type, sourceView.url)"
+                >
+                  {{ sourceView.label }}
+                  <IconOpenExternal class="external-link-icon" />
+                </a>
+              </template>
+              <span>{{ sourceView.hint }}</span>
+            </el-popover>
+          </div>
         </div>
         <div v-if="sourceDataLinks.length" class="card-section source-data-section">
           <div class="card-section-title">Source Data</div>
@@ -290,39 +340,6 @@
               <IconOpenExternal class="external-link-icon" />
             </a>
           </p>
-        </div>
-        <!-- More on this cell type in the NervoSensus app (views this explorer does not have) -->
-        <div
-          v-if="nervoSensusLinks.detail || nervoSensusLinks.concordance"
-          class="card-section nervosensus-section"
-        >
-          <div class="card-section-title">Explore in NervoSensus</div>
-          <div class="nervosensus-links">
-            <a
-              v-if="nervoSensusLinks.detail"
-              class="source-data-link"
-              :href="nervoSensusLinks.detail"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="The full detail page of this cell type in NervoSensus"
-              @click="onNervoSensusLinkClick('detail', nervoSensusLinks.detail)"
-            >
-              Cell type details
-              <IconOpenExternal class="external-link-icon" />
-            </a>
-            <a
-              v-if="nervoSensusLinks.concordance"
-              class="source-data-link"
-              :href="nervoSensusLinks.concordance"
-              target="_blank"
-              rel="noopener noreferrer"
-              :title="`How the cell types of ${nervoSensusLinks.sourceLabel} line up with the other atlases`"
-              @click="onNervoSensusLinkClick('concordance', nervoSensusLinks.concordance)"
-            >
-              Source concordance
-              <IconOpenExternal class="external-link-icon" />
-            </a>
-          </div>
         </div>
         <div
           class="card-section"
@@ -398,10 +415,10 @@ export default {
       type: Boolean,
       default: false,
     },
-    // Links to the NervoSensus app: { detail, concordance, sourceLabel } ('' when none).
+    // Links to the NervoSensus app: { detail, concordance, compare, sourceLabel } ('' when none).
     nervoSensusLinks: {
       type: Object,
-      default: () => ({ detail: '', concordance: '', sourceLabel: '' }),
+      default: () => ({ detail: '', concordance: '', compare: '', sourceLabel: '' }),
     },
   },
   emits: [
@@ -424,6 +441,33 @@ export default {
     this.cardElement = this.$refs.cardElementRef;
   },
   computed: {
+    // NervoSensus views of the card's source publication (concordance, compare).
+    nervoSensusSourceViews: function () {
+      const { concordance, compare, sourceLabel } = this.nervoSensusLinks || {};
+      return [
+        {
+          type: 'concordance',
+          label: 'Concordance',
+          url: concordance,
+          hint: `How the cell types of ${sourceLabel} line up with the other atlases, in NervoSensus`,
+        },
+        {
+          type: 'compare',
+          label: 'Compare',
+          url: compare,
+          hint: `The cell types of ${sourceLabel} side by side with their counterparts in the other atlases, in NervoSensus`,
+        },
+      ].filter((sourceView) => sourceView.url);
+    },
+    // "In NervoSensus:", with the publication's name there when it is named differently
+    // (e.g. the SCKAN data's "CSA paper" is "Bhuiyan et al., 2024" there; both are the same
+    // publication, matched by its DOI).
+    nervoSensusSourceIntro: function () {
+      const sourceLabel = String(this.nervoSensusLinks?.sourceLabel || '').trim();
+      const cardLabel = String(this.cellType?.sourceNomenclatureLabel || '').trim();
+      const renamed = sourceLabel && sourceLabel.toLowerCase() !== cardLabel.toLowerCase();
+      return renamed ? `In NervoSensus as “${sourceLabel}”:` : 'In NervoSensus:';
+    },
     cardStyleVars: function () {
       return {
         '--cell-card-source-color': this.cellType?.sourceColor || this.cellType?.color || '#8300bf',
@@ -944,6 +988,7 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 0.5rem;
   cursor: pointer;
   position: relative;
 
@@ -971,6 +1016,8 @@ export default {
 }
 
 .title-content {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1312,10 +1359,38 @@ export default {
   }
 }
 
-.nervosensus-links {
+// NervoSensus views of the source publication, under the publication's link.
+.nervosensus-source {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.nervosensus-source-label {
+  color: $mediumGrey;
+  font-size: 13px;
+}
+
+.nervosensus-source-link {
+  padding: 2px 8px;
+  font-size: 13px;
+}
+
+:deep(.el-popper.popover-map-pin.popover-nervosensus-hint) {
+  // Fixed width so the explanation wraps (popover-map-pin sets min-width: max-content).
+  min-width: 0;
+  white-space: normal;
+  color: $text-color;
+  font-weight: normal;
+}
+
+// The open-in-NervoSensus icon in a round title button, as the white Element icons there.
+.button-circle-icon {
+  width: 16px;
+  height: 16px;
+  color: white;
 }
 
 // Source data (datasets) is not the source publication,
@@ -1352,8 +1427,8 @@ export default {
 }
 
 .title-buttons {
-  flex: 1 0 0%;
-  max-width: 20%;
+  // As wide as its buttons (up to four: copy, compare, NervoSensus, close).
+  flex: 0 0 auto;
   flex-direction: row;
   justify-content: end;
   gap: 0.5rem;
