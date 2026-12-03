@@ -13,6 +13,16 @@ const CELL_CARDS_DATA_SOURCES = {
   JSON: 'json',
 };
 
+/**
+ * The names people see for the sources (the values above stay 'api' and 'json'):
+ * - api:  SCKAN data, from the cell precision queries on SCKAN
+ * - json: NervoSensus data, copied from the NervoSensus app
+ */
+const CELL_CARDS_DATA_SOURCE_NAMES = {
+  [CELL_CARDS_DATA_SOURCES.JSON]: 'NervoSensus',
+  [CELL_CARDS_DATA_SOURCES.API]: 'SCKAN',
+};
+
 const jsonCache = new Map();
 
 function getCellCardsDataSource(envVars) {
@@ -88,7 +98,7 @@ async function loadCellCards(envVars) {
   if (source === CELL_CARDS_DATA_SOURCES.JSON) {
     const url = envVars?.CELL_CARDS_JSON_API;
     if (!url) {
-      throw new Error('Cell cards JSON URL (CELL_CARDS_JSON_API) is not configured.');
+      throw new Error('NervoSensus data URL (CELL_CARDS_JSON_API) is not configured.');
     }
 
     const data = await fetchCellCardsJson(url);
@@ -104,7 +114,7 @@ async function loadCellCards(envVars) {
 
   const endpoint = envVars?.CELL_CARDS_API;
   if (!endpoint) {
-    throw new Error('Cell cards API (CELL_CARDS_API) is not configured.');
+    throw new Error('SCKAN data URL (CELL_CARDS_API) is not configured.');
   }
 
   const cellTypes = await fetchCellCards(endpoint, envVars?.CELL_CARDS_SOURCE_ID);
@@ -130,6 +140,7 @@ function isCompareAvailable(envVars) {
 }
 
 export {
+  CELL_CARDS_DATA_SOURCE_NAMES,
   CELL_CARDS_DATA_SOURCES,
   getCellCardsDataSource,
   isCompareAvailable,

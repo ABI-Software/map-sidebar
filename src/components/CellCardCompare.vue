@@ -27,7 +27,7 @@
       <div class="compare-toolbar">
         <span class="compare-toolbar-item">
           <span class="id-tag">{{ cardId }}</span>
-          <span class="compare-subtitle">JSON vs API</span>
+          <span class="compare-subtitle">{{ SOURCE_LABELS.json }} vs {{ SOURCE_LABELS.api }}</span>
         </span>
         <span class="compare-separator" aria-hidden="true">·</span>
         <span class="compare-toolbar-item compare-summary">
@@ -160,6 +160,7 @@ export default {
   data: function () {
     return {
       SIDES,
+      SOURCE_LABELS,
       EMPTY,
       loading: false,
       onlyDifferences: true,
@@ -187,7 +188,7 @@ export default {
       if (missing.length === SIDES.length) return 'This card is in neither source';
       if (missing.length) {
         const present = SIDES.find((side) => this.sides[side.key].card);
-        return `Only in the ${present.label}`;
+        return `Only in ${present.label} data`;
       }
       const differing = this.rows.filter((row) => row.differs).length;
       return `${differing} of ${this.rows.length} fields differ`;
@@ -196,7 +197,7 @@ export default {
     copyContent: function () {
       if (this.loading) return '';
       return comparisonToMarkdown({
-        title: `${this.title} (${this.cardId}): JSON vs API`,
+        title: `${this.title} (${this.cardId}): ${SOURCE_LABELS.json} vs ${SOURCE_LABELS.api}`,
         summary: this.summary,
         rows: this.visibleRows,
         missingNotes: { json: this.sides.json.note, api: this.sides.api.note },
@@ -291,7 +292,7 @@ export default {
   color: $app-primary-color;
 }
 
-// The toolbar, in the dialog's header: [id] JSON vs API | summary | switch | Copy
+// The toolbar, in the dialog's header: [id] NervoSensus vs SCKAN · summary · switch · Copy
 .compare-toolbar {
   display: flex;
   flex-wrap: wrap;

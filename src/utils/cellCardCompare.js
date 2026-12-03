@@ -13,9 +13,15 @@
  * - 'only':    on this side only
  */
 
+import { CELL_CARDS_DATA_SOURCE_NAMES } from '../services/cellCardsDataSource.js';
+
 const EMPTY = '—';
 
-const SOURCE_LABELS = { json: 'JSON', api: 'API' };
+// The column order: NervoSensus, then SCKAN.
+const SOURCE_LABELS = {
+  json: CELL_CARDS_DATA_SOURCE_NAMES.json,
+  api: CELL_CARDS_DATA_SOURCE_NAMES.api,
+};
 
 const compareText = (a, b) =>
   String(a || '').localeCompare(String(b || ''), undefined, {

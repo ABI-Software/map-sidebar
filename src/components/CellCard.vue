@@ -50,7 +50,7 @@
               </el-icon>
             </el-button>
           </template>
-          <span>Compare JSON and API</span>
+          <span>Compare NervoSensus and SCKAN data</span>
         </el-popover>
         <el-popover width="auto" trigger="hover" :teleported="false" popper-class="popover-map-pin">
           <template #reference>
