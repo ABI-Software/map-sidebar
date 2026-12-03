@@ -120,6 +120,24 @@ const markerGeneItems = (genes) => {
   });
 };
 
+/**
+ * The source publication: one item (each card has one), so a different label or URI shows as
+ * the same item changed. The card shows the label as a link to the URI (sourceNomenclature).
+ */
+const sourcePublicationItems = (card) => {
+  const label = asText(card?.sourceNomenclatureLabel);
+  const uri = asText(card?.sourceNomenclature);
+  if (!label && !uri) return [];
+  return [
+    {
+      key: 'source-publication',
+      text: label || uri,
+      details: [{ label: 'URI', value: uri || EMPTY }],
+      parts: { label, URI: uriKey(uri) },
+    },
+  ];
+};
+
 /** Source data links are matched by URI; the label is shown with the URI under it. */
 const linkItems = (links) =>
   asArray(links)
@@ -175,7 +193,7 @@ const FIELDS = [
     label: 'Physiology',
     items: (card) => textItems(card.physiologyString),
   },
-  { key: 'source', label: 'Source', items: (card) => textItems(card.sourceNomenclatureLabel) },
+  { key: 'source', label: 'Source publication', items: sourcePublicationItems },
   {
     key: 'relatedCells',
     label: 'Related species variants',
