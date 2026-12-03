@@ -131,7 +131,7 @@ export default {
         { title: 'Dataset Explorer', id: 1, type: 'datasetExplorer', closable: false },
         { title: 'Connectivity Explorer', id: 2, type: 'connectivityExplorer', closable: false },
         { title: 'Annotation', id: 3, type: 'annotation', closable: true },
-        { title: 'Cell Card Explorer', id: 4, type: 'cellCardExplorer', closable: false },
+        { title: 'Cell Type Explorer', id: 4, type: 'cellCardExplorer', closable: false },
       ],
     },
     /**
@@ -222,6 +222,8 @@ export default {
         cellCards: {
           search: '',
           filters: [],
+          // The open card, so a share link opens it again.
+          activeCardId: '',
         },
         connectivityEntries: [],
         annotationEntries: [],
@@ -258,7 +260,7 @@ export default {
       }
     },
     /**
-     * This event is emitted when the mouse hover on or off a soma location in cell card explorer.
+     * This event is emitted when the mouse hover on or off a soma location in cell type explorer.
      * @param name Soma location
      */
     /**
@@ -336,13 +338,20 @@ export default {
         datasetExplorerTabRef.openSearch(facets, query);
       });
     },
-    openCellCardExplorerSearch: function (filters, query) {
+    /**
+     * Open the cell type explorer with a search and filters, and the card of `cellTypeId`
+     * when given (e.g. from a URL or a share link).
+     */
+    openCellCardExplorerSearch: function (filters, query, cellTypeId = '') {
       this.drawerOpen = true;
       // Because refs are in v-for, nextTick is needed here
       this.$nextTick(() => {
         const cellCardExplorerTabRef = this.getTabRef(undefined, 'cellCardExplorer', true);
-        if (cellCardExplorerTabRef && typeof cellCardExplorerTabRef.openSearch === 'function') {
-          cellCardExplorerTabRef.openSearch(filters, query);
+        if (!cellCardExplorerTabRef) return;
+        if (cellTypeId && typeof cellCardExplorerTabRef.openCellType === 'function') {
+          cellCardExplorerTabRef.openCellType(cellTypeId, filters || [], query || '');
+        } else if (typeof cellCardExplorerTabRef.openSearch === 'function') {
+          cellCardExplorerTabRef.openSearch(filters || [], query || '');
         }
       });
     },
@@ -509,11 +518,12 @@ export default {
         this.state.connectivity.filters = connectivityExplorerTabRef.getFilters();
       }
 
-      // Update cell card explorer state if available
+      // Update cell type explorer state if available
       const cellCardExplorerTabRef = this.getTabRef(undefined, 'cellCardExplorer');
       if (cellCardExplorerTabRef) {
         this.state.cellCards.search = cellCardExplorerTabRef.getSearch();
         this.state.cellCards.filters = cellCardExplorerTabRef.getFilters();
+        this.state.cellCards.activeCardId = cellCardExplorerTabRef.getActiveCardId();
       }
 
       // Update connectivity entries if available
@@ -554,6 +564,7 @@ export default {
       const connectivitySearch = this.state.connectivity.search;
       const cellCardFilters = this.state.cellCards.filters || [];
       const cellCardSearch = this.state.cellCards.search || '';
+      const cellCardActiveId = this.state.cellCards.activeCardId || '';
 
       if (datasetFilters.length || datasetSearch) {
         this.openSearch(datasetFilters, datasetSearch);
@@ -563,8 +574,8 @@ export default {
         this.openConnectivitySearch(connectivityFilters, connectivitySearch);
       }
 
-      if (cellCardFilters.length || cellCardSearch) {
-        this.openCellCardExplorerSearch(cellCardFilters, cellCardSearch);
+      if (cellCardFilters.length || cellCardSearch || cellCardActiveId) {
+        this.openCellCardExplorerSearch(cellCardFilters, cellCardSearch, cellCardActiveId);
       }
 
       if (state.activeTabId) {

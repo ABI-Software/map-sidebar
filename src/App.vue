@@ -15,7 +15,7 @@
       <el-button @click="getFacets">Get facets</el-button>
       <el-button @click="toggleCreateData">Create Data/Annotation</el-button>
       <el-button @click="openConnectivitySearch()">Connectivity Search</el-button>
-      <el-button @click="showCellCardExplorer()">Show Cell Card Explorer</el-button>
+      <el-button @click="showCellCardExplorer()">Show Cell Type Explorer</el-button>
     </div>
     <SideBar
       :envVars="envVars"
@@ -139,6 +139,7 @@ export default {
         CELL_CARDS_SOURCE_ID: import.meta.env.VITE_APP_CELL_CARDS_SOURCE_ID,
         CELL_CARDS_JSON_API: import.meta.env.VITE_APP_CELL_CARDS_JSON_API,
         CELL_CARDS_DATA_SOURCE: import.meta.env.VITE_APP_CELL_CARDS_DATA_SOURCE || 'api',
+        NERVOSENSUS_URL: import.meta.env.VITE_APP_NERVOSENSUS_URL,
       },
       connectivityEntry: [],
       createData: {
