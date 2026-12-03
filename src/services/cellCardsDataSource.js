@@ -43,6 +43,40 @@ function fetchCellCardsJson(url) {
   return jsonCache.get(url);
 }
 
+const toCellLink = (cellType) => ({
+  id: cellType.id,
+  label: cellType.preferredLabel,
+  species: cellType.species,
+});
+
+/**
+ * The JSON's `mapsTo` ({ id, iri, label }) is the API's maps-to: the equivalent cell type
+ * from another study, given in one direction only. Fill `equivalentCells` from it the way
+ * the API does (see linkCells in utils/cellPrecision.js): both directions, and only
+ * cells that have a card.
+ */
+function addEquivalentCells(cellTypes) {
+  const cellTypesById = new Map(cellTypes.map((cellType) => [cellType.id, cellType]));
+  const getMapsToIds = (cellType) =>
+    (cellType.mapsTo || []).map((target) => target?.id || target?.iri).filter(Boolean);
+
+  const mappedFrom = new Map();
+  cellTypes.forEach((cellType) => {
+    getMapsToIds(cellType).forEach((targetId) => {
+      if (!mappedFrom.has(targetId)) mappedFrom.set(targetId, []);
+      mappedFrom.get(targetId).push(cellType.id);
+    });
+  });
+
+  cellTypes.forEach((cellType) => {
+    if (cellType.equivalentCells?.length) return;
+    const equivalentIds = [...getMapsToIds(cellType), ...(mappedFrom.get(cellType.id) || [])];
+    cellType.equivalentCells = [...new Set(equivalentIds)]
+      .filter((id) => id !== cellType.id && cellTypesById.has(id))
+      .map((id) => toCellLink(cellTypesById.get(id)));
+  });
+}
+
 /**
  * Load the cell cards from the selected data source.
  * @returns {Promise<{source: string, cellTypes: Array<Object>, genes: Array<Object>|null}>}
@@ -64,6 +98,7 @@ async function loadCellCards(envVars) {
       ...cellType,
       id: String(cellType.id || '').trim() || generateUUID(),
     }));
+    addEquivalentCells(cellTypes);
     return { source, cellTypes, genes: data?.DEFAULT_GENES || [] };
   }
 
