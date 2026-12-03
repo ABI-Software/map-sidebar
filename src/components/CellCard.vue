@@ -318,6 +318,17 @@ import {
 } from '../utils/common.js';
 import IconOpenExternal from './icons/IconOpenExternal.vue';
 
+// Alphabetical, case-insensitive (like the explorer's filter options).
+const compareText = (a, b) =>
+  String(a || '').localeCompare(String(b || ''), undefined, {
+    sensitivity: 'base',
+    numeric: true,
+  });
+
+// By label, then species (the same label can be on cells of more species).
+const compareCells = (a, b) =>
+  compareText(a?.label, b?.label) || compareText(a?.species, b?.species);
+
 export default {
   name: 'CellCard',
   components: {
@@ -380,7 +391,8 @@ export default {
             missingUriReason: uri ? '' : this.getMissingUriReason(id),
           };
         })
-        .filter(Boolean);
+        .filter(Boolean)
+        .sort((a, b) => compareText(a.name, b.name) || compareText(a.expression, b.expression));
     },
     /**
      * Equivalent cells (maps-to) with a species tag. A cell from another species than this card
@@ -393,6 +405,7 @@ export default {
 
       return (this.cellType?.equivalentCells || [])
         .filter((cell) => cell?.label)
+        .sort(compareCells)
         .map((cell, index) => {
           const species = String(cell.species || '')
             .trim()
@@ -530,6 +543,7 @@ export default {
             'Equivalent Cell Types',
             equivalentCells
               .filter((cell) => cell?.label)
+              .sort(compareCells)
               .map((cell) => `${cell.label}${cell.species ? ` (${cell.species})` : ''}`),
           ),
         );
