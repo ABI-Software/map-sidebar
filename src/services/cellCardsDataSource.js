@@ -89,8 +89,11 @@ function addEquivalentCells(cellTypes) {
 
 /**
  * Load the cell cards from the selected data source.
- * @returns {Promise<{source: string, cellTypes: Array<Object>, genes: Array<Object>|null}>}
+ * @returns {Promise<{source: string, cellTypes: Array<Object>, genes: Array<Object>|null,
+ *          version: {label: string, date: string}}>}
  *          `genes` is the JSON's DEFAULT_GENES list, or null for the API.
+ *          `version` is the data version: the JSON's DATA_VERSION (e.g. v0.1.0-beta, 2026-10-02),
+ *          or the API's SCKAN release (e.g. sckan-2026-11-11, no date).
  */
 async function loadCellCards(envVars) {
   const source = getCellCardsDataSource(envVars);
@@ -109,7 +112,13 @@ async function loadCellCards(envVars) {
       id: String(cellType.id || '').trim() || generateUUID(),
     }));
     addEquivalentCells(cellTypes);
-    return { source, cellTypes, genes: data?.DEFAULT_GENES || [] };
+    // The data version, as the NervoSensus app shows it: "v0.1.0-beta (2026-10-02)".
+    const dataVersion = String(data?.DATA_VERSION?.version || '').trim();
+    const version = {
+      label: dataVersion ? `v${dataVersion.replace(/^v/i, '')}` : '',
+      date: String(data?.DATA_VERSION?.date || '').trim(),
+    };
+    return { source, cellTypes, genes: data?.DEFAULT_GENES || [], version };
   }
 
   const endpoint = envVars?.CELL_CARDS_API;
@@ -117,8 +126,20 @@ async function loadCellCards(envVars) {
     throw new Error('SCKAN data URL (CELL_CARDS_API) is not configured.');
   }
 
-  const cellTypes = await fetchCellCards(endpoint, envVars?.CELL_CARDS_SOURCE_ID);
-  return { source, cellTypes, genes: null };
+  const { cards, sckanId } = await fetchCellCards(endpoint, envVars?.CELL_CARDS_SOURCE_ID);
+  // The SCKAN release of the data, e.g. "sckan-2026-11-11".
+  return { source, cellTypes: cards, genes: null, version: { label: sckanId, date: '' } };
+}
+
+/**
+ * The data version as text: "v0.1.0-beta (2026-10-02)", "sckan-2026-11-11", or ''.
+ * @param {{label: string, date: string}} [version] from loadCellCards
+ */
+function formatDataVersion(version) {
+  const label = String(version?.label || '').trim();
+  const date = String(version?.date || '').trim();
+  if (label && date) return `${label} (${date})`;
+  return label || date;
 }
 
 /**
@@ -142,6 +163,7 @@ function isCompareAvailable(envVars) {
 export {
   CELL_CARDS_DATA_SOURCE_NAMES,
   CELL_CARDS_DATA_SOURCES,
+  formatDataVersion,
   getCellCardsDataSource,
   isCompareAvailable,
   loadCellCards,

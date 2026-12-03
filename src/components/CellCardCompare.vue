@@ -27,7 +27,6 @@
       <div class="compare-toolbar">
         <span class="compare-toolbar-item">
           <span class="id-tag">{{ cardId }}</span>
-          <span class="compare-subtitle">{{ SOURCE_LABELS.json }} vs {{ SOURCE_LABELS.api }}</span>
         </span>
         <span class="compare-separator" aria-hidden="true">·</span>
         <span class="compare-toolbar-item compare-summary">
@@ -73,10 +72,16 @@
       <template v-if="!loading">
         <div class="compare-columns compare-columns--heading">
           <div v-for="side in SIDES" :key="side.key" class="compare-column-heading">
-            {{ side.label }}
-            <span v-if="!sides[side.key].card" class="compare-missing">
-              {{ sides[side.key].note }}
-            </span>
+            <div class="compare-column-name">
+              {{ side.label }} Data
+              <span v-if="!sides[side.key].card" class="compare-missing">
+                {{ sides[side.key].note }}
+              </span>
+            </div>
+            <!-- The data version, e.g. v0.1.0-beta (2026-10-02) or sckan-2026-11-11 -->
+            <div v-if="dataVersions[side.key]" class="compare-column-version">
+              {{ dataVersions[side.key] }}
+            </div>
           </div>
         </div>
 
@@ -126,7 +131,11 @@
 <script>
 // The copy tooltip's look (.el-popper.is-clipboard-tooltip), as on the cards.
 import '@abi-software/map-utilities/dist/style.css';
-import { getCellCardsDataSource, loadCellCardsFrom } from '../services/cellCardsDataSource.js';
+import {
+  formatDataVersion,
+  getCellCardsDataSource,
+  loadCellCardsFrom,
+} from '../services/cellCardsDataSource.js';
 import {
   EMPTY,
   SOURCE_LABELS,
@@ -136,7 +145,9 @@ import {
 
 const SIDES = Object.entries(SOURCE_LABELS).map(([key, label]) => ({ key, label }));
 
-const emptySide = () => ({ card: null, note: '' });
+// card: the card from that source, or null; note: why there is none;
+// version: the source's data version ({ label, date }), when it loaded.
+const emptySide = () => ({ card: null, note: '', version: null });
 
 const COPY_LABEL = 'Copy as Markdown';
 
@@ -160,7 +171,6 @@ export default {
   data: function () {
     return {
       SIDES,
-      SOURCE_LABELS,
       EMPTY,
       loading: false,
       onlyDifferences: true,
@@ -193,14 +203,24 @@ export default {
       const differing = this.rows.filter((row) => row.differs).length;
       return `${differing} of ${this.rows.length} fields differ`;
     },
+    // The data version of each source as text, e.g. "v0.1.0-beta (2026-10-02)".
+    dataVersions: function () {
+      return Object.fromEntries(
+        SIDES.map((side) => [side.key, formatDataVersion(this.sides[side.key].version)]),
+      );
+    },
     // The comparison as a Markdown table (what is shown: see "Only show differences").
     copyContent: function () {
       if (this.loading) return '';
+      const columns = Object.fromEntries(
+        SIDES.map((side) => [side.key, `${side.label} data ${this.dataVersions[side.key]}`.trim()]),
+      );
       return comparisonToMarkdown({
-        title: `${this.title} (${this.cardId}): ${SOURCE_LABELS.json} vs ${SOURCE_LABELS.api}`,
+        title: `${this.title} (${this.cardId})`,
         summary: this.summary,
         rows: this.visibleRows,
         missingNotes: { json: this.sides.json.note, api: this.sides.api.note },
+        columns,
       });
     },
   },
@@ -258,7 +278,11 @@ export default {
           return;
         }
         const card = result.value.cellTypes.find((cellType) => cellType.id === cardId) || null;
-        sides[side.key] = { card, note: card ? '' : 'Not in this source' };
+        sides[side.key] = {
+          card,
+          note: card ? '' : 'Not in this source',
+          version: result.value.version || null,
+        };
       });
 
       this.sides = sides;
@@ -332,10 +356,6 @@ export default {
 .compare-separator {
   color: $lightGrey;
   font-weight: bold;
-}
-
-.compare-subtitle {
-  color: $mediumGrey;
 }
 
 .compare-summary {
@@ -430,9 +450,15 @@ export default {
 }
 
 .compare-column-heading {
+  display: flex;
+  flex-direction: row;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.compare-column-name {
   font-size: 16px;
   font-weight: 600;
-  text-transform: uppercase;
   color: $app-primary-color;
 
   .compare-missing {
@@ -440,6 +466,12 @@ export default {
     font-size: 13px;
     text-transform: none;
   }
+}
+
+// As the details under the values (e.g. URI), so the version reads as information.
+.compare-column-version {
+  font-size: 14px;
+  color: $mediumGrey;
 }
 
 .card-section-title {

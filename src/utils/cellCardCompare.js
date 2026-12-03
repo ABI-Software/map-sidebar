@@ -258,7 +258,7 @@ const escapeCell = (text) =>
  * The comparison as a Markdown table. Fields and items that differ are in bold;
  * the items of a field are on separate lines (<br>).
  */
-function comparisonToMarkdown({ title, summary, rows, missingNotes = {} }) {
+function comparisonToMarkdown({ title, summary, rows, missingNotes = {}, columns = {} }) {
   const item = ({ text, details = [], status }) => {
     const shown = details.map(({ label, value }) => `${label}: ${value}`).join(', ');
     const value = escapeCell(shown ? `${text} (${shown})` : text);
@@ -275,7 +275,8 @@ function comparisonToMarkdown({ title, summary, rows, missingNotes = {} }) {
     '',
     `${escapeCell(summary)} (differences in **bold**)`,
     '',
-    `| Field | ${SOURCE_LABELS.json} | ${SOURCE_LABELS.api} |`,
+    // The column headings, with the data versions, e.g. "SCKAN data sckan-2026-11-11".
+    `| Field | ${escapeCell(columns.json || SOURCE_LABELS.json)} | ${escapeCell(columns.api || SOURCE_LABELS.api)} |`,
     '| --- | --- | --- |',
     ...rows.map((row) => {
       const label = escapeCell(row.label);

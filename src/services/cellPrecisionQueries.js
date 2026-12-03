@@ -76,6 +76,8 @@ async function fetchTerms(endpoint, sourceId, termIds) {
  * with query 40, the labels and synonyms of their terms with query 39, and
  * convert them to the card objects used by CellCard.vue.
  * Results are cached per endpoint and source.
+ * @returns {Promise<{cards: Array<Object>, sckanId: string}>} the cards, and the SCKAN
+ *          release they are from (e.g. "sckan-2026-11-11"; every row has the same one)
  */
 function fetchCellCards(endpoint, sourceId) {
   const cacheKey = `${endpoint}|${sourceId || ''}`;
@@ -84,7 +86,8 @@ function fetchCellCards(endpoint, sourceId) {
     const request = queryCellPrecision(endpoint, sourceId, CELLS_QUERY)
       .then(async (cells) => {
         const terms = await fetchTerms(endpoint, sourceId, getCellTermIds(cells));
-        return buildCellCards({ cells, terms });
+        const sckanId = String(cells.find((cell) => cell?.sckan_id)?.sckan_id || '').trim();
+        return { cards: buildCellCards({ cells, terms }), sckanId };
       })
       .catch((error) => {
         // Do not cache failures, so the next mount can retry.
