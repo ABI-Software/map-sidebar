@@ -247,13 +247,6 @@ function compareCellCards(jsonCard, apiCard) {
   })).filter((row) => row.json?.length || row.api?.length);
 }
 
-const escapeHtml = (text) =>
-  String(text)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
-
 // Text in a Markdown table cell: no line breaks, and | escaped.
 const escapeCell = (text) =>
   String(text)
@@ -291,16 +284,4 @@ function comparisonToMarkdown({ title, summary, rows, missingNotes = {} }) {
   return lines.join('\n');
 }
 
-/**
- * Markdown for CopyToClipboard, which copies its content as HTML and as plain text:
- * the HTML shows the Markdown lines as text, and the plain text is the Markdown itself.
- * (CopyToClipboard drops the newlines from the HTML only, so each line ends with <br>.)
- */
-function markdownToCopyContent(markdown) {
-  return markdown
-    .split('\n')
-    .map((line) => `${escapeHtml(line)}<br>`)
-    .join('\n');
-}
-
-export { EMPTY, SOURCE_LABELS, compareCellCards, comparisonToMarkdown, markdownToCopyContent };
+export { EMPTY, SOURCE_LABELS, compareCellCards, comparisonToMarkdown };

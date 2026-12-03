@@ -15,29 +15,42 @@
           <span class="id-tag">{{ cardId }}</span>
           <span class="compare-subtitle">JSON vs API</span>
         </span>
-        <span class="compare-separator" aria-hidden="true"></span>
+        <span class="compare-separator" aria-hidden="true">·</span>
         <span class="compare-toolbar-item compare-summary">
           {{ loading ? 'Loading…' : summary }}
         </span>
-        <span class="compare-separator" aria-hidden="true"></span>
+        <span class="compare-separator" aria-hidden="true">·</span>
         <el-switch
           v-model="onlyDifferences"
           size="small"
           class="compare-toolbar-item"
           active-text="Only show differences"
         />
-        <span class="compare-separator" aria-hidden="true"></span>
-        <span class="compare-toolbar-item compare-copy">
-          <button
-            type="button"
-            class="compare-copy-label"
+        <span class="compare-separator" aria-hidden="true">·</span>
+        <!--
+          Like CopyToClipboard (map-utilities), but its tooltip is from our Element Plus and
+          inside the dialog: CopyToClipboard's tooltip opens behind the dialog.
+        -->
+        <el-tooltip
+          :content="copyLabel"
+          placement="bottom"
+          effect="clipboard-tooltip"
+          :hide-after="copyHideAfter"
+          :teleported="false"
+          @hide="resetCopyLabel"
+        >
+          <el-button
+            class="compare-toolbar-item compare-copy-button"
+            size="small"
             :disabled="!copyContent"
-            @click="$refs.copyButton.copyToClipboard()"
+            :aria-label="copyLabel"
+            @click="copyMarkdown"
           >
-            Copy <em>(markdown)</em>
-          </button>
-          <CopyToClipboard ref="copyButton" :content="copyContent" />
-        </span>
+            <el-icon :color="copyContent ? '#8300bf' : '#dab3ec'">
+              <el-icon-copy-document />
+            </el-icon>
+          </el-button>
+        </el-tooltip>
       </div>
     </template>
 
@@ -96,7 +109,7 @@
 </template>
 
 <script>
-import { CopyToClipboard } from '@abi-software/map-utilities';
+// The copy tooltip's look (.el-popper.is-clipboard-tooltip), as on the cards.
 import '@abi-software/map-utilities/dist/style.css';
 import { getCellCardsDataSource, loadCellCardsFrom } from '../services/cellCardsDataSource.js';
 import {
@@ -104,21 +117,19 @@ import {
   SOURCE_LABELS,
   compareCellCards,
   comparisonToMarkdown,
-  markdownToCopyContent,
 } from '../utils/cellCardCompare.js';
 
 const SIDES = Object.entries(SOURCE_LABELS).map(([key, label]) => ({ key, label }));
 
 const emptySide = () => ({ card: null, note: '' });
 
+const COPY_LABEL = 'Copy as Markdown';
+
 /**
  * Read-only comparison of one cell card from the JSON and the API, in the card's style.
  */
 export default {
   name: 'CellCardCompare',
-  components: {
-    CopyToClipboard,
-  },
   props: {
     // The id of the card to compare; the dialog is open while it is set.
     cardId: {
@@ -141,6 +152,8 @@ export default {
       rows: [],
       // In the map's container, so it shows in fullscreen too (like CopyToClipboard's tooltip).
       dialogContainer: 'body',
+      copyLabel: COPY_LABEL,
+      copyHideAfter: 0,
     };
   },
   computed: {
@@ -164,15 +177,15 @@ export default {
       const differing = this.rows.filter((row) => row.differs).length;
       return `${differing} of ${this.rows.length} fields differ`;
     },
+    // The comparison as a Markdown table (what is shown: see "Only show differences").
     copyContent: function () {
       if (this.loading) return '';
-      const markdown = comparisonToMarkdown({
+      return comparisonToMarkdown({
         title: `${this.title} (${this.cardId}): JSON vs API`,
         summary: this.summary,
         rows: this.visibleRows,
         missingNotes: { json: this.sides.json.note, api: this.sides.api.note },
       });
-      return markdownToCopyContent(markdown);
     },
   },
   watch: {
@@ -187,6 +200,21 @@ export default {
     this.dialogContainer = document.querySelector('.mapcontent') || 'body';
   },
   methods: {
+    // As CopyToClipboard: the tooltip says "Copied!", then hides and goes back to its label.
+    copyMarkdown: async function () {
+      this.copyHideAfter = 600;
+      try {
+        await navigator.clipboard.writeText(this.copyContent);
+        this.copyLabel = 'Copied!';
+      } catch (error) {
+        console.error('Could not copy the comparison to the clipboard', error);
+        this.copyLabel = 'Error trying to copy to clipboard!';
+      }
+    },
+    resetCopyLabel: function () {
+      this.copyHideAfter = 0;
+      this.copyLabel = COPY_LABEL;
+    },
     load: async function (cardId) {
       this.loading = true;
       this.sides = { json: emptySide(), api: emptySide() };
@@ -271,10 +299,10 @@ export default {
   gap: 0.5rem;
 }
 
+// A middle dot between the toolbar items.
 .compare-separator {
-  width: 1px;
-  height: 1.25rem;
-  background-color: $lineColor1;
+  color: $lightGrey;
+  font-weight: bold;
 }
 
 .compare-subtitle {
@@ -285,35 +313,29 @@ export default {
   font-weight: 600;
 }
 
-.compare-copy {
-  gap: 0.25rem;
+// As CopyToClipboard's button on the cards: a round icon button.
+.compare-copy-button {
+  margin: 0;
+  padding: 0.25rem !important;
+  font-size: 14px !important;
+  border-radius: 50%;
+  transition: all 0.25s ease;
 
-  :deep(.copy-clipboard-button) {
-    &,
-    &:hover,
-    &:focus {
-      border-color: $app-primary-color !important;
-      border-radius: 50%;
-    }
-
-    &.is-disabled {
-      border-color: #dab3ec !important;
-    }
+  &,
+  &:focus,
+  &:active {
+    color: $app-primary-color !important;
+    background: transparent !important;
+    border-color: $app-primary-color !important;
+    box-shadow: none !important;
   }
-}
 
-.compare-copy-label {
-  padding: 0;
-  font-family: Asap;
-  font-size: 14px;
-  color: $app-primary-color;
-  background: none;
-  border: none;
-  cursor: pointer;
+  &:hover {
+    background: #f3e6f9 !important;
+  }
 
-  &:disabled {
-    color: #dab3ec;
-    cursor: default;
+  &.is-disabled {
+    border-color: #dab3ec !important;
   }
 }
 
