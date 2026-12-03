@@ -277,11 +277,11 @@
             </a>
           </p>
         </div>
-        <div v-if="sourceDataLinks.length" class="card-section source-publication-section">
+        <div v-if="sourceDataLinks.length" class="card-section source-data-section">
           <div class="card-section-title">Source Data</div>
           <p v-for="dataset in sourceDataLinks" :key="dataset.uri">
             <a
-              class="source-publication-link"
+              class="source-data-link"
               :href="dataset.uri"
               target="_blank"
               rel="noopener noreferrer"
@@ -1263,6 +1263,22 @@ export default {
 
   &:hover {
     background-image: linear-gradient(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.12));
+  }
+}
+
+// Source data (datasets) is not the source publication,
+// so it does not use the publication's colour.
+.source-data-link {
+  display: inline-block;
+  padding: 4px 8px;
+  border: 1px solid $app-primary-color;
+  border-radius: 4px;
+  color: $app-primary-color;
+  background-color: #f9f2fc;
+  text-decoration: none;
+
+  &:hover {
+    background-image: linear-gradient(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.05));
   }
 }
 
