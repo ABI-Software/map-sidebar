@@ -97,9 +97,15 @@
             {{ row.label }}
             <span v-if="row.differs" class="compare-differs-chip">Differs</span>
           </div>
+          <!-- Where the two APIs give this section differently -->
+          <div v-if="row.note" class="compare-note">{{ row.note }}</div>
           <div class="compare-columns">
             <div v-for="side in SIDES" :key="side.key" class="card-list-items">
-              <span v-if="!row[side.key]" class="compare-missing">{{ EMPTY }}</span>
+              <!-- A field this API does not have (not a difference) -->
+              <span v-if="row.absent?.[side.key]" class="compare-missing">
+                Not in {{ side.label }} data
+              </span>
+              <span v-else-if="!row[side.key]" class="compare-missing">{{ EMPTY }}</span>
               <span v-else-if="!row[side.key].length" class="compare-missing">{{ EMPTY }}</span>
               <div
                 v-else
@@ -494,6 +500,12 @@ export default {
   background-color: rgba($warning, 0.08);
   border: 1px solid rgba($warning, 0.4);
   border-radius: 12px;
+}
+
+.compare-note {
+  margin: -0.25rem 0 0.75rem;
+  color: $mediumGrey;
+  font-size: 13px;
 }
 
 .card-list-items {

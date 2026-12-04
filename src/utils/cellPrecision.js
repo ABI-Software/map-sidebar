@@ -390,6 +390,16 @@ function buildCellCard(cell, terms) {
     // Filled in by linkCells.
     relatedCells: [],
     equivalentCells: [],
+    // The query 40 row as the API returns it, with the query 39 labels of its taxa and
+    // phenotypes (the row has their ids only): the compare dialog shows these exact values.
+    apiRecord: {
+      ...cell,
+      termLabels: Object.fromEntries(
+        [...asList(cell.taxon_id), ...asList(cell.phenotype)]
+          .filter((id) => terms.get(id)?.label)
+          .map((id) => [id, terms.get(id).label]),
+      ),
+    },
   };
 }
 
@@ -470,6 +480,7 @@ function getCellTermIds(cells) {
       ...asList(cell.descriptive_attribute).map((attribute) => attribute[2]),
       ...asList(cell.node).map((node) => node[2]),
       ...asList(cell.taxon_id),
+      ...asList(cell.phenotype),
     ]),
   ).filter((id) => !getExpressionLevel(id));
 }
