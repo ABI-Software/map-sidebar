@@ -6,42 +6,21 @@
  * - query 39: labels and synonyms of the terms used by the cells (optional)
  */
 
-// Display names and chip colours of the source publications, keyed by DOI.
-// The API returns the publication link (`reference`) but no short name for it.
-// nervoSensusLabel: the publication's name in the NervoSensus app (its source label, used in
-// its links); none for a publication the app does not have.
+// The source publications, keyed by DOI. SCKAN gives only the publication's link
+// (`reference`); its name on the card is the citation key in the cell's SCKAN label
+// (e.g. "DRG Pvalb mouse (Bhuiyan2024)" -> "Bhuiyan2024"), not a name set here.
+// - color: the publication's chip colour, as in the NervoSensus app (display only)
+// - nervoSensusLabel: the publication's name in the NervoSensus app, for the links to it
 const SOURCE_PUBLICATIONS = {
-  '10.1126/sciadv.adj9173': {
-    label: 'CSA paper',
-    color: '#667eea',
-    nervoSensusLabel: 'Bhuiyan et al., 2024',
-  },
-  '10.1101/2025.11.05.686654': {
-    label: 'big DRG paper',
-    color: '#f59e0b',
-    nervoSensusLabel: 'Bhuiyan et al., 2025',
-  },
+  '10.1126/sciadv.adj9173': { color: '#667eea', nervoSensusLabel: 'Bhuiyan et al., 2024' },
+  '10.1101/2025.11.05.686654': { color: '#f59e0b', nervoSensusLabel: 'Bhuiyan et al., 2025' },
   '10.1126/scitranslmed.abj8186': {
-    label: 'Tavares-Ferreira et al., 2022',
     color: '#22c55e',
     nervoSensusLabel: 'Tavares-Ferreira et al., 2022',
   },
-  '10.1038/s41593-024-01794-1': {
-    label: 'Yu et al., 2024',
-    color: '#ef4444',
-    nervoSensusLabel: 'Yu et al., 2024',
-  },
-  '10.1038/s42003-025-08315-1': {
-    label: 'Krauter et al., 2025',
-    color: '#8b5cf6',
-    nervoSensusLabel: 'Krauter et al., 2025',
-  },
-  '10.1016/j.cell.2024.02.006': {
-    label: 'Qi et al., 2024',
-    color: '#06b6d4',
-    nervoSensusLabel: 'Qi et al., 2024',
-  },
-  '10.1038/s41467-021-21725-z': { label: 'Kupari et al., 2021', color: '#ec4899' },
+  '10.1038/s41593-024-01794-1': { color: '#ef4444', nervoSensusLabel: 'Yu et al., 2024' },
+  '10.1038/s42003-025-08315-1': { color: '#8b5cf6', nervoSensusLabel: 'Krauter et al., 2025' },
+  '10.1016/j.cell.2024.02.006': { color: '#06b6d4', nervoSensusLabel: 'Qi et al., 2024' },
 };
 
 // Common names used for the species facet. Other taxa use their query 39 label.
@@ -78,10 +57,23 @@ const LOCATION_TYPES = {
   PRESYNAPTIC_TERMINAL: 'ilxtr:hasAxonPresynapticElementIn',
 };
 
+// Expression levels (SCKAN has no labels for these terms), as the NervoSensus data writes them.
 const EXPRESSION_LEVELS = {
   'ilxtr:HigherExpression': 'high',
+  'ilxtr:ModerateExpression': 'moderate',
   'ilxtr:LowerExpression': 'low',
 };
+
+/**
+ * The expression level of a term, '' when it is not one. An expression level that is not in
+ * EXPRESSION_LEVELS is shown by its id (e.g. "ilxtr:SomeExpression"), so it is not lost
+ * or taken for a gene.
+ */
+function getExpressionLevel(featureId) {
+  const id = String(featureId || '');
+  if (EXPRESSION_LEVELS[id]) return EXPRESSION_LEVELS[id];
+  return /^ilxtr:\w+Expression$/.test(id) ? id : '';
+}
 
 const PHYSIOLOGY_TYPES = [
   ATTRIBUTE_TYPES.THRESHOLD,
@@ -156,6 +148,11 @@ function removePhenotypeSuffix(label) {
     .trim();
 }
 
+/**
+ * SCKAN gives a gene ID ("NCBIGene:19293") but no URI: this builds the NCBI Gene page from it.
+ * The card replaces it with the page of the NCBI Gene record once NCBI answers
+ * (services/ncbiGene.js), and drops it when NCBI has no record for the ID.
+ */
 function getGeneUri(featureId) {
   const id = String(featureId || '');
   if (id.startsWith('NCBIGene:')) {
@@ -177,7 +174,8 @@ function getSourcePublication(references, citationKey) {
   const publication = SOURCE_PUBLICATIONS[getDoi(uri)];
   return {
     uri,
-    label: publication?.label || citationKey || uri,
+    // The citation key from the SCKAN label (e.g. "Bhuiyan2024"), or the link itself.
+    label: citationKey || uri,
     color: publication?.color || DEFAULT_SOURCE_COLOR,
   };
 }
@@ -261,8 +259,9 @@ function buildMarkerGenes(attributeRows) {
       }
       const combination = combinations.get(key);
 
-      if (EXPRESSION_LEVELS[row.feature_id]) {
-        combination.expression = EXPRESSION_LEVELS[row.feature_id];
+      const expressionLevel = getExpressionLevel(row.feature_id);
+      if (expressionLevel) {
+        combination.expression = expressionLevel;
       } else if (!isMissingValue(row.feature_id)) {
         combination.genes.push(row);
       }
@@ -396,6 +395,16 @@ function buildCellCard(cell, terms) {
     // Filled in by linkCells.
     relatedCells: [],
     equivalentCells: [],
+    // The query 40 row as the API returns it, with the query 39 labels of its taxa and
+    // phenotypes (the row has their ids only): the compare dialog shows these exact values.
+    apiRecord: {
+      ...cell,
+      termLabels: Object.fromEntries(
+        [...asList(cell.taxon_id), ...asList(cell.phenotype)]
+          .filter((id) => terms.get(id)?.label)
+          .map((id) => [id, terms.get(id).label]),
+      ),
+    },
   };
 }
 
@@ -476,8 +485,9 @@ function getCellTermIds(cells) {
       ...asList(cell.descriptive_attribute).map((attribute) => attribute[2]),
       ...asList(cell.node).map((node) => node[2]),
       ...asList(cell.taxon_id),
+      ...asList(cell.phenotype),
     ]),
-  ).filter((id) => !EXPRESSION_LEVELS[id]);
+  ).filter((id) => !getExpressionLevel(id));
 }
 
 export {
