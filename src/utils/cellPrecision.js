@@ -148,6 +148,11 @@ function removePhenotypeSuffix(label) {
     .trim();
 }
 
+/**
+ * SCKAN gives a gene ID ("NCBIGene:19293") but no URI: this builds the NCBI Gene page from it.
+ * The card replaces it with the page of the NCBI Gene record once NCBI answers
+ * (services/ncbiGene.js), and drops it when NCBI has no record for the ID.
+ */
 function getGeneUri(featureId) {
   const id = String(featureId || '');
   if (id.startsWith('NCBIGene:')) {

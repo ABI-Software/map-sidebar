@@ -175,8 +175,95 @@
           <div class="card-section-title">Marker Genes</div>
           <div class="marker-genes-list">
             <template v-for="markerGene in formattedMarkerGenes" :key="markerGene.key">
+              <el-popover
+                v-if="markerGene.uri && markerGene.ncbiGeneId"
+                :width="280"
+                trigger="hover"
+                placement="top"
+                :fallback-placements="['bottom']"
+                :teleported="false"
+                popper-class="popover-map-pin popover-marker-gene-hint"
+              >
+                <template #reference>
+                  <a
+                    class="marker-gene-link"
+                    :href="markerGene.uri"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>{{ markerGene.name }}</span>
+                    <sup v-if="markerGene.expression">{{ markerGene.expression }}</sup>
+                    <IconOpenExternal class="external-link-icon" />
+                  </a>
+                </template>
+                <div class="marker-gene-hint">
+                  <template v-if="markerGene.ncbiGene">
+                    <!-- As in the Summary of the NCBI Gene page. -->
+                    <dl class="marker-gene-hint-properties">
+                      <template v-if="markerGene.ncbiGene.symbol">
+                        <dt>
+                          {{ markerGene.ncbiGene.isOfficial ? 'Official symbol' : 'Gene symbol' }}
+                        </dt>
+                        <dd>{{ markerGene.ncbiGene.symbol }}</dd>
+                      </template>
+                      <template v-if="markerGene.ncbiGene.description">
+                        <dt>
+                          {{
+                            markerGene.ncbiGene.isOfficial
+                              ? 'Official full name'
+                              : 'Gene description'
+                          }}
+                        </dt>
+                        <dd>{{ markerGene.ncbiGene.description }}</dd>
+                      </template>
+                      <template v-if="markerGene.ncbiGene.organism">
+                        <dt>Organism</dt>
+                        <dd>
+                          {{ markerGene.ncbiGene.organism }}
+                          <i
+                            v-if="
+                              markerGene.ncbiGene.organismScientificName !==
+                              markerGene.ncbiGene.organism
+                            "
+                          >
+                            ({{ markerGene.ncbiGene.organismScientificName }})
+                          </i>
+                        </dd>
+                      </template>
+                      <template v-if="markerGene.ncbiGene.aliases">
+                        <dt>Also known as</dt>
+                        <dd>{{ markerGene.ncbiGene.aliases }}</dd>
+                      </template>
+                      <template v-if="markerGene.ncbiGene.summary">
+                        <dt>Summary</dt>
+                        <dd>
+                          {{ markerGene.ncbiSummary.text }}
+                          <a
+                            v-if="markerGene.ncbiSummary.truncated"
+                            class="marker-gene-hint-more"
+                            :href="markerGene.uri"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Read the full summary in NCBI Gene"
+                          >
+                            …more
+                          </a>
+                        </dd>
+                      </template>
+                    </dl>
+                    <div v-if="markerGene.ncbiGene.currentId">
+                      NCBI has replaced this record with Gene ID
+                      {{ markerGene.ncbiGene.currentId }}.
+                    </div>
+                  </template>
+                  <div v-else>{{ ncbiGeneMessages[markerGene.ncbiGeneStatus] }}</div>
+                  <div class="marker-gene-hint-source">
+                    From NCBI Gene, Gene ID {{ markerGene.ncbiGeneId }}
+                  </div>
+                </div>
+              </el-popover>
               <a
-                v-if="markerGene.uri"
+                v-else-if="markerGene.uri"
                 class="marker-gene-link"
                 :href="markerGene.uri"
                 target="_blank"
@@ -191,7 +278,7 @@
                 :width="240"
                 trigger="hover"
                 placement="top"
-                :fallback-placements="['bottom', 'right']"
+                :fallback-placements="['bottom']"
                 :teleported="false"
                 popper-class="popover-map-pin popover-marker-gene-hint"
               >
@@ -383,6 +470,7 @@ import {
   scrollToRef,
 } from '../utils/common.js';
 import IconOpenExternal from './icons/IconOpenExternal.vue';
+import { fetchNcbiGenes, getNcbiGeneId } from '../services/ncbiGene.js';
 
 // Alphabetical, case-insensitive (like the explorer's filter options).
 const compareText = (a, b) =>
@@ -390,6 +478,24 @@ const compareText = (a, b) =>
     sensitivity: 'base',
     numeric: true,
   });
+
+// Characters of the NCBI Gene summary shown in the gene hover; "… more" opens the gene page.
+const NCBI_SUMMARY_LENGTH = 200;
+
+// The text cut at the last word within maxLength: { text, truncated }.
+const truncateText = (value, maxLength) => {
+  const text = String(value || '').trim();
+  if (text.length <= maxLength) return { text, truncated: false };
+  const cut = text.slice(0, maxLength + 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  return {
+    text: (lastSpace > 0 ? cut.slice(0, lastSpace) : text.slice(0, maxLength)).replace(
+      /[\s,;:.]+$/,
+      '',
+    ),
+    truncated: true,
+  };
+};
 
 // By label, then species (the same label can be on cells of more species).
 const compareCells = (a, b) =>
@@ -435,7 +541,31 @@ export default {
     return {
       cardElement: null,
       activeSearchPopoverLocationId: null,
+      // NCBI Gene records of the marker genes (id -> record, null when NCBI has none),
+      // fetched when the card opens.
+      ncbiGenes: {},
+      // '', 'loading', 'loaded' or 'failed'
+      ncbiGenesStatus: '',
+      ncbiGeneMessages: {
+        '': 'Open the card to load the gene details from NCBI Gene.',
+        loading: 'Loading the gene details from NCBI Gene…',
+        loaded: 'NCBI Gene has no record for this ID.',
+        failed: 'NCBI Gene could not be reached, so the gene details are not available.',
+      },
     };
+  },
+  watch: {
+    isActive: {
+      handler: function (isActive) {
+        if (isActive) this.loadNcbiGenes();
+      },
+      immediate: true,
+    },
+    cellType: function () {
+      this.ncbiGenes = {};
+      this.ncbiGenesStatus = '';
+      if (this.isActive) this.loadNcbiGenes();
+    },
   },
   mounted: function () {
     this.cardElement = this.$refs.cardElementRef;
@@ -478,13 +608,22 @@ export default {
         .map((markerGene, index) => {
           const name = String(markerGene?.name || '').trim();
           const expression = String(markerGene?.expression || '').trim();
-          const uri = this.sanitizeMarkerGeneUri(markerGene?.uri, expression);
+          const dataUri = this.sanitizeMarkerGeneUri(markerGene?.uri, expression);
 
           if (!name) {
             return null;
           }
 
           const id = String(markerGene?.id || '').trim();
+          const ncbiGeneId = this.getMarkerGeneNcbiId(markerGene);
+          const ncbiGene = this.ncbiGenes[ncbiGeneId] || null;
+          // NervoSensus gives the URI: it is kept as given. SCKAN gives only the ID: its link
+          // is the NCBI Gene record's page, or the page built from the ID until NCBI answers.
+          const ncbiHasNoRecord = this.ncbiGenesStatus === 'loaded' && !ncbiGene;
+          let uri = dataUri;
+          if (ncbiGeneId && id) {
+            uri = ncbiGene ? ncbiGene.url : ncbiHasNoRecord ? '' : dataUri;
+          }
 
           return {
             key: `${name}-${expression || 'none'}-${index}`,
@@ -492,7 +631,15 @@ export default {
             name,
             expression,
             uri,
-            missingUriReason: uri ? '' : this.getMissingUriReason(id),
+            ncbiGeneId,
+            ncbiGene,
+            ncbiSummary: truncateText(ncbiGene?.summary, NCBI_SUMMARY_LENGTH),
+            ncbiGeneStatus: this.ncbiGenesStatus,
+            missingUriReason: uri
+              ? ''
+              : ncbiGeneId && ncbiHasNoRecord
+                ? 'NCBI Gene has no record for this ID, so there is no page to link to.'
+                : this.getMissingUriReason(id),
           };
         })
         .filter(Boolean)
@@ -767,6 +914,32 @@ export default {
     },
   },
   methods: {
+    // The NCBI Gene id of a marker gene: from its ID (SCKAN) or its URI (NervoSensus, without
+    // the expression level some URIs end with, e.g. ".../gene/193034 high").
+    getMarkerGeneNcbiId: function (markerGene) {
+      const uri = this.sanitizeMarkerGeneUri(markerGene?.uri, markerGene?.expression);
+      return getNcbiGeneId(markerGene?.id) || getNcbiGeneId(uri);
+    },
+    loadNcbiGenes: async function () {
+      if (this.ncbiGenesStatus === 'loading' || this.ncbiGenesStatus === 'loaded') return;
+      const ids = (this.cellType?.markerGenes || [])
+        .map((markerGene) => this.getMarkerGeneNcbiId(markerGene))
+        .filter(Boolean);
+      if (!ids.length) return;
+
+      const cellType = this.cellType;
+      this.ncbiGenesStatus = 'loading';
+      try {
+        const records = await fetchNcbiGenes(ids);
+        if (cellType !== this.cellType) return;
+        this.ncbiGenes = Object.fromEntries(records);
+        this.ncbiGenesStatus = 'loaded';
+      } catch (error) {
+        if (cellType !== this.cellType) return;
+        console.warn('Cell card: could not load the marker genes from NCBI Gene.', error);
+        this.ncbiGenesStatus = 'failed';
+      }
+    },
     sanitizeMarkerGeneUri: function (uri, expression = '') {
       let normalizedUri = String(uri || '').trim();
       const normalizedExpression = String(expression || '').trim();
@@ -1569,6 +1742,33 @@ export default {
 
 .marker-gene-hint-title {
   font-weight: 600;
+}
+
+.marker-gene-hint-properties {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 8px;
+  margin: 0;
+
+  dt {
+    color: #606266;
+    text-align: right;
+  }
+
+  dd {
+    margin: 0;
+    word-break: break-word;
+  }
+}
+
+.marker-gene-hint-more {
+  color: $app-primary-color;
+  white-space: nowrap;
+}
+
+.marker-gene-hint-source {
+  font-size: 11px;
+  color: #606266;
 }
 
 .equivalent-cell-item {

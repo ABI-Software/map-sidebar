@@ -272,7 +272,7 @@ const FIELDS = [
   {
     key: 'markerGenes',
     label: 'Marker Genes',
-    note: 'The URI (NervoSensus) and ID (SCKAN) are shown, not compared: each API has only one of them.',
+    note: 'The URI (NervoSensus) and ID (SCKAN) are shown, not compared: each API has only one of them. The cards link and describe the genes from NCBI Gene (by the ID or URI).',
     json: (ns) =>
       geneItems(
         asArray(ns.markerGenes).map((gene) => ({
