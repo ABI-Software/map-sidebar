@@ -44,27 +44,55 @@
           Like CopyToClipboard (map-utilities), but its tooltip is from our Element Plus and
           inside the dialog: CopyToClipboard's tooltip opens behind the dialog.
         -->
-        <el-tooltip
-          ref="copyTooltip"
-          :content="copyLabel"
-          placement="bottom"
-          effect="clipboard-tooltip"
-          :hide-after="copyHideAfter"
-          :teleported="false"
-          @hide="resetCopyLabel"
-        >
-          <el-button
-            class="compare-toolbar-item compare-copy-button"
-            size="small"
-            :disabled="!copyContent"
-            :aria-label="copyLabel"
-            @click="copyMarkdown"
+        <div>
+          Copy this comparison
+          <el-tooltip
+            ref="copyTooltip"
+            :content="copyLabel"
+            placement="bottom"
+            effect="clipboard-tooltip"
+            :hide-after="copyHideAfter"
+            :teleported="false"
+            @hide="resetCopyLabel"
           >
-            <el-icon :color="copyContent ? '#8300bf' : '#dab3ec'">
-              <el-icon-copy-document />
-            </el-icon>
-          </el-button>
-        </el-tooltip>
+            <el-button
+              class="compare-toolbar-item compare-copy-button"
+              size="small"
+              :disabled="!copyContent"
+              :aria-label="copyLabel"
+              @click="copyMarkdown"
+            >
+              <el-icon :color="copyContent ? '#8300bf' : '#dab3ec'">
+                <el-icon-copy-document />
+              </el-icon>
+            </el-button>
+          </el-tooltip>
+        </div>
+        <div>
+          Download all comparisons
+          <!-- Every card's comparison in one Markdown file, as the switch shows them. -->
+          <el-tooltip
+            ref="downloadTooltip"
+            :content="downloadLabel"
+            placement="bottom"
+            effect="clipboard-tooltip"
+            :hide-after="downloadHideAfter"
+            :teleported="false"
+            @hide="resetDownloadLabel"
+          >
+            <el-button
+              class="compare-toolbar-item compare-copy-button"
+              size="small"
+              :disabled="!downloadAvailable"
+              :aria-label="downloadLabel"
+              @click="downloadAllComparisons"
+            >
+              <el-icon :color="downloadAvailable ? '#8300bf' : '#dab3ec'">
+                <el-icon-download />
+              </el-icon>
+            </el-button>
+          </el-tooltip>
+        </div>
       </div>
     </template>
 
@@ -145,9 +173,12 @@ import {
 import {
   EMPTY,
   SOURCE_LABELS,
+  allComparisonsToMarkdown,
   compareCellCards,
+  comparisonSummary,
   comparisonToMarkdown,
 } from '../utils/cellCardCompare.js';
+import { downloadTextFile } from '../utils/common.js';
 
 const SIDES = Object.entries(SOURCE_LABELS).map(([key, label]) => ({ key, label }));
 
@@ -155,7 +186,15 @@ const SIDES = Object.entries(SOURCE_LABELS).map(([key, label]) => ({ key, label 
 // version: the source's data version ({ label, date }), when it loaded.
 const emptySide = () => ({ card: null, note: '', version: null });
 
-const COPY_LABEL = 'Copy as Markdown';
+const COPY_LABEL = "Copy this card's comparison as Markdown";
+const DOWNLOAD_LABEL = 'Download the comparison of all cards as a Markdown file';
+
+// Text safe in a file name: "v0.1.0-beta (2026-10-02)" -> "v0.1.0-beta-2026-10-02"
+const fileNamePart = (text) =>
+  String(text || '')
+    .trim()
+    .replace(/[^\w.-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 
 /**
  * Read-only comparison of one cell card from the JSON and the API, in the card's style.
@@ -186,6 +225,8 @@ export default {
       dialogContainer: 'body',
       copyLabel: COPY_LABEL,
       copyHideAfter: 0,
+      downloadLabel: DOWNLOAD_LABEL,
+      downloadHideAfter: 0,
     };
   },
   computed: {
@@ -206,8 +247,7 @@ export default {
         const present = SIDES.find((side) => this.sides[side.key].card);
         return `Only in ${present.label} data`;
       }
-      const differing = this.rows.filter((row) => row.differs).length;
-      return `${differing} of ${this.rows.length} fields differ`;
+      return comparisonSummary(this.rows);
     },
     // The data version of each source as text, e.g. "v0.1.0-beta (2026-10-02)".
     dataVersions: function () {
@@ -215,12 +255,20 @@ export default {
         SIDES.map((side) => [side.key, formatDataVersion(this.sides[side.key].version)]),
       );
     },
+    // The column headings, with the data versions, e.g. "SCKAN data sckan-2026-11-11".
+    columns: function () {
+      return Object.fromEntries(
+        SIDES.map((side) => [side.key, `${side.label} data ${this.dataVersions[side.key]}`.trim()]),
+      );
+    },
+    // Comparing all cards needs both sources (a source that did not load has no version).
+    downloadAvailable: function () {
+      return !this.loading && SIDES.every((side) => this.sides[side.key].version);
+    },
     // The comparison as a Markdown table (what is shown: see "Only show differences").
     copyContent: function () {
       if (this.loading) return '';
-      const columns = Object.fromEntries(
-        SIDES.map((side) => [side.key, `${side.label} data ${this.dataVersions[side.key]}`.trim()]),
-      );
+      const columns = this.columns;
       return comparisonToMarkdown({
         title: `${this.title} (${this.cardId})`,
         summary: this.summary,
@@ -260,6 +308,44 @@ export default {
     resetCopyLabel: function () {
       this.copyHideAfter = 0;
       this.copyLabel = COPY_LABEL;
+    },
+    // Every card's comparison in one Markdown file. Both sources are cached by now.
+    downloadAllComparisons: async function () {
+      this.downloadHideAfter = 600;
+      try {
+        const [json, api] = await Promise.all(
+          ['json', 'api'].map((source) => loadCellCardsFrom(this.envVars, source)),
+        );
+        const date = new Date().toISOString().slice(0, 10);
+        const markdown = allComparisonsToMarkdown({
+          jsonCards: json.cellTypes,
+          apiCards: api.cellTypes,
+          titleSource: getCellCardsDataSource(this.envVars),
+          onlyDifferences: this.onlyDifferences,
+          columns: this.columns,
+          date,
+        });
+        // e.g. "nervosensus-v0.1.0-beta-2026-10-02" and "sckan-2026-11-11" (its version
+        // already starts with the source name).
+        const versions = SIDES.map((side) => {
+          const version = fileNamePart(this.dataVersions[side.key]);
+          const name = fileNamePart(side.label);
+          if (version.toLowerCase().startsWith(name.toLowerCase())) return version;
+          return [name, version].filter(Boolean).join('-');
+        });
+        const filename = `cell-cards-comparison_${versions.join('_')}.md`.toLowerCase();
+        downloadTextFile(markdown, filename);
+        this.downloadLabel = 'Downloaded!';
+      } catch (error) {
+        console.error('Could not download the comparisons', error);
+        this.downloadLabel = 'Error trying to download!';
+      }
+      await this.$nextTick();
+      this.$refs.downloadTooltip?.updatePopper?.();
+    },
+    resetDownloadLabel: function () {
+      this.downloadHideAfter = 0;
+      this.downloadLabel = DOWNLOAD_LABEL;
     },
     load: async function (cardId) {
       this.loading = true;
@@ -331,7 +417,6 @@ export default {
   font-family: Asap;
   font-size: 14px;
   color: $text-color;
-  letter-spacing: 1.05px;
 
   :deep(.el-switch) {
     --el-switch-on-color: #{$app-primary-color};
@@ -339,7 +424,6 @@ export default {
 
   :deep(.el-switch__label) {
     font-family: Asap;
-    letter-spacing: normal;
     color: $mediumGrey;
 
     &.is-active {

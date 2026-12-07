@@ -57,3 +57,19 @@ export function scrollToRef(vm, refName) {
     }
   });
 }
+
+/**
+ * Download text as a file (as downloadBlob in mapintegratedvuer's screenshot service).
+ */
+export function downloadTextFile(text, filename, type = 'text/markdown') {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Safari reads the blob after `click` returns, and fails the download if the URL is
+  // revoked too early.
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
