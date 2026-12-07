@@ -468,4 +468,138 @@ function comparisonToMarkdown({ title, summary, rows, missingNotes = {}, columns
   return lines.join('\n');
 }
 
-export { EMPTY, SOURCE_LABELS, compareCellCards, comparisonToMarkdown };
+/** The summary of one card's comparison, as the compare dialog shows it. */
+const comparisonSummary = (rows) =>
+  `${rows.filter((row) => row.differs).length} of ${rows.length} fields differ`;
+
+/**
+ * Every card's comparison as one Markdown file: an overview, then a table per card (as the
+ * compare dialog copies it), then the cards that are only in one source.
+ * @param {Object} options
+ * @param {Array<Object>} options.jsonCards the NervoSensus cell types
+ * @param {Array<Object>} options.apiCards the SCKAN cards (with their apiRecord)
+ * @param {string} options.titleSource 'json' or 'api': the source of the card titles
+ * @param {boolean} options.onlyDifferences only the fields that differ in the card tables
+ * @param {Object} options.columns the column headings, with the data versions
+ * @param {string} options.date the date the file was made, e.g. "2026-12-07"
+ */
+function allComparisonsToMarkdown({
+  jsonCards = [],
+  apiCards = [],
+  titleSource = 'json',
+  onlyDifferences = true,
+  columns = {},
+  date = '',
+}) {
+  const bySide = {
+    json: new Map(jsonCards.map((card) => [card.id, card])),
+    api: new Map(apiCards.map((card) => [card.id, card])),
+  };
+  const otherSource = titleSource === 'json' ? 'api' : 'json';
+  const titleOf = (id) =>
+    bySide[titleSource].get(id)?.preferredLabel ||
+    bySide[otherSource].get(id)?.preferredLabel ||
+    id;
+
+  const ids = [...new Set([...bySide.json.keys(), ...bySide.api.keys()])].sort(compareText);
+  const inBoth = ids.filter((id) => bySide.json.has(id) && bySide.api.has(id));
+  const onlyIn = {
+    json: ids.filter((id) => !bySide.api.has(id)),
+    api: ids.filter((id) => !bySide.json.has(id)),
+  };
+
+  const comparisons = inBoth.map((id) => ({
+    id,
+    title: titleOf(id),
+    rows: compareCellCards(bySide.json.get(id), bySide.api.get(id)),
+  }));
+  const differing = comparisons.filter(({ rows }) => rows.some((row) => row.differs));
+
+  // How many cards each field differs in, in the order of the card sections.
+  const fieldCounts = new Map();
+  comparisons.forEach(({ rows }) =>
+    rows.forEach((row) => {
+      const count = fieldCounts.get(row.label) || 0;
+      fieldCounts.set(row.label, count + (row.differs ? 1 : 0));
+    }),
+  );
+  const fieldOrder = FIELDS.map((field) => field.label);
+  const fieldRows = [...fieldCounts.entries()]
+    .filter(([, count]) => count)
+    .sort(([a], [b]) => fieldOrder.indexOf(a) - fieldOrder.indexOf(b));
+
+  const jsonColumn = columns.json || SOURCE_LABELS.json;
+  const apiColumn = columns.api || SOURCE_LABELS.api;
+  const counts = [
+    `${inBoth.length} cards are in both sources.`,
+    `${differing.length} have differences.`,
+    `${inBoth.length - differing.length} have none.`,
+    ...['json', 'api']
+      .filter((side) => onlyIn[side].length)
+      .map((side) => `${onlyIn[side].length} are only in ${SOURCE_LABELS[side]} data.`),
+  ];
+
+  const lines = [
+    `# Cell cards comparison: ${SOURCE_LABELS.json} data vs ${SOURCE_LABELS.api} data`,
+    '',
+    [date ? `Created ${date}.` : '', `${escapeCell(jsonColumn)}.`, `${escapeCell(apiColumn)}.`]
+      .filter(Boolean)
+      .join(' '),
+    '',
+    counts.join(' '),
+    '',
+    `Differences are in **bold**.${onlyDifferences ? ' Only the fields that differ are shown.' : ''}`,
+    '',
+    '## Fields that differ',
+    '',
+    '| Field | Cards |',
+    '| --- | --- |',
+    ...fieldRows.map(([label, count]) => `| ${escapeCell(label)} | ${count} |`),
+    '',
+    '## Cards',
+    '',
+    '| ID | Title | Fields that differ |',
+    '| --- | --- | --- |',
+    ...comparisons.map(({ id, title, rows }) => {
+      const count = rows.filter((row) => row.differs).length;
+      return `| ${escapeCell(id)} | ${escapeCell(title)} | ${count ? `${count} of ${rows.length}` : 'None'} |`;
+    }),
+    '',
+    '## Comparisons',
+  ];
+
+  comparisons.forEach(({ id, title, rows }) => {
+    const shownRows = onlyDifferences ? rows.filter((row) => row.differs) : rows;
+    if (!shownRows.length) return;
+    lines.push(
+      '',
+      comparisonToMarkdown({
+        title: `${title} (${id})`,
+        summary: comparisonSummary(rows),
+        rows: shownRows,
+        columns,
+      }),
+    );
+  });
+
+  ['json', 'api'].forEach((side) => {
+    if (!onlyIn[side].length) return;
+    lines.push(
+      '',
+      `## Only in ${SOURCE_LABELS[side]} data`,
+      '',
+      ...onlyIn[side].map((id) => `- ${id} ${titleOf(id)}`),
+    );
+  });
+
+  return `${lines.join('\n')}\n`;
+}
+
+export {
+  EMPTY,
+  SOURCE_LABELS,
+  allComparisonsToMarkdown,
+  compareCellCards,
+  comparisonSummary,
+  comparisonToMarkdown,
+};
