@@ -1,6 +1,6 @@
 {
   "name": "@abi-software/map-side-bar",
-  "version": "2.21.1-demo.4",
+  "version": "2.21.1-demo.5",
   "license": "Apache-2.0",
   "engines": {
     "node": "^24.20.0"
