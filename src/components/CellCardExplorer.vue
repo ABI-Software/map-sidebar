@@ -294,7 +294,12 @@ export default {
       }
       this.emitSomaLocations(this.filterOptions);
     },
-    fetchCellTypes: async function () {
+    /**
+     * Load the cards from the data source.
+     * @param {boolean} keepFilters keep the filters the user has (a data source change);
+     *   otherwise the species filters are set from the map (first load).
+     */
+    fetchCellTypes: async function (keepFilters = false) {
       const requestKey = this.cellCardsDataSourceKey;
       this.loadingCards = true;
       try {
@@ -305,8 +310,15 @@ export default {
         this.setGeneMappings(cellTypes, genes);
         this.allCellTypes = cellTypes;
         this.filterOptions = this.buildFilterOptions(cellTypes);
-        this.emitSomaLocations(this.filterOptions);
-        this.syncActiveSpeciesFilters();
+        if (keepFilters) {
+          // A data source change only changes the data: the filters stay as they are.
+          this.applyFilters(this.activeFilters);
+          this.syncCascaderFromActiveFilters();
+          this.emitSomaLocations(this.filterOptions);
+        } else {
+          this.emitSomaLocations(this.filterOptions);
+          this.syncActiveSpeciesFilters();
+        }
 
         if (this.pendingOpenCellType) {
           const { cellTypeId, filters, query } = this.pendingOpenCellType;
@@ -323,7 +335,7 @@ export default {
     },
     /**
      * Reload the cards after the data source changes ('api' <-> 'json').
-     * Search and filters are kept; the open card and paging are reset.
+     * Search and filters (including species) are kept; the open card and paging are reset.
      */
     reloadCellTypes: function () {
       this.allCellTypes = [];
@@ -335,7 +347,7 @@ export default {
       this.page = 1;
       this.start = 0;
       this.emitSomaLocations(this.filterOptions);
-      this.fetchCellTypes();
+      this.fetchCellTypes(true);
     },
     activateCard: function (cardId) {
       this.pendingCardId = null;
