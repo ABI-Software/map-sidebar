@@ -178,6 +178,9 @@ export default {
       pendingCardId: null,
       // openCellType called while the cards are loading: done once they are loaded.
       pendingOpenCellType: null,
+      // The card opened by openCellType (e.g. from a link). It stays open when the map's
+      // species change, until the search, filters, page or open card change.
+      linkedCardId: null,
       // The cell type ids NervoSensus has (null: not known), for the links to it.
       nervoSensusIds: null,
       cascaderIsReady: false,
@@ -260,7 +263,7 @@ export default {
         return activeFilter?.term?.toLowerCase() !== 'species';
       });
 
-      const speciesFilters = normalizedActiveSpecies.map((species) => {
+      let speciesFilters = normalizedActiveSpecies.map((species) => {
         return {
           facetPropPath: 'species',
           facet: capitalise(species),
@@ -269,9 +272,26 @@ export default {
         };
       });
 
+      // The map's species do not hide a card opened from a link (e.g. a mouse cell type on
+      // the human map): the species filters are left out, as openCellType does.
+      const linkedCard =
+        this.linkedCardId && this.allCellTypes.find((ct) => ct.id === this.linkedCardId);
+      if (
+        linkedCard &&
+        speciesFilters.length &&
+        !speciesFilters.some((filter) => this.matchFieldFilter(linkedCard, filter))
+      ) {
+        speciesFilters = [];
+      }
+
       this.activeFilters = [...nonSpeciesFilters, ...speciesFilters];
       this.syncCascaderFromActiveFilters();
       this.applyFilters(this.activeFilters);
+      if (linkedCard) {
+        this.revealCard(linkedCard.id);
+        // SearchFilters emits the filters again (filterUpdate), which would close the card.
+        this.pendingCardId = linkedCard.id;
+      }
       this.emitSomaLocations(this.filterOptions);
     },
     fetchCellTypes: async function () {
@@ -311,6 +331,7 @@ export default {
       this.filterOptions = [];
       this.totalFilteredCount = 0;
       this.activeCardId = null;
+      this.linkedCardId = null;
       this.page = 1;
       this.start = 0;
       this.emitSomaLocations(this.filterOptions);
@@ -318,17 +339,21 @@ export default {
     },
     activateCard: function (cardId) {
       this.pendingCardId = null;
+      this.linkedCardId = null;
       this.activeCardId = this.activeCardId === cardId ? null : cardId;
     },
     openCard: function (cardId) {
       this.pendingCardId = null;
+      if (cardId !== this.linkedCardId) this.linkedCardId = null;
       this.activeCardId = cardId;
     },
     closeCard: function () {
       this.pendingCardId = null;
+      this.linkedCardId = null;
       this.activeCardId = null;
     },
     openSearch: function (filters, query) {
+      this.linkedCardId = null;
       this.page = 1;
       this.start = 0;
       this.searchInput = String(query || '').trim();
@@ -432,6 +457,7 @@ export default {
       this.revealCard(id);
       // SearchFilters emits the filters again (filterUpdate), which would close the card.
       this.pendingCardId = id;
+      this.linkedCardId = id;
       this.syncCascaderFromActiveFilters();
       this.emitSomaLocations(this.filterOptions);
     },
@@ -461,6 +487,7 @@ export default {
     },
     onResetClick: function () {
       this.pendingCardId = null;
+      this.linkedCardId = null;
       this.searchInput = '';
       this.activeFilters = [];
       this.page = 1;
@@ -480,6 +507,7 @@ export default {
     },
     searchAndFilterUpdate: function () {
       this.pendingCardId = null;
+      this.linkedCardId = null;
       this.page = 1;
       this.start = 0;
       this.applyFilters(this.activeFilters);
@@ -498,6 +526,9 @@ export default {
         const cardId = this.pendingCardId;
         this.pendingCardId = null;
         this.revealCard(cardId);
+      } else {
+        // The user changed the filters.
+        this.linkedCardId = null;
       }
 
       this.emitSomaLocations(this.filterOptions);
@@ -518,6 +549,7 @@ export default {
     },
     pageChange: function (page, preventTracking = false) {
       this.pendingCardId = null;
+      this.linkedCardId = null;
       this.page = page;
       this.start = (page - 1) * this.numberPerPage;
       this.applyFilters(this.activeFilters);
